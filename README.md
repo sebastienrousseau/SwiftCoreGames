@@ -10,6 +10,7 @@
   <a href="https://github.com/sebastienrousseau/GameEngineLib/actions"><img src="https://img.shields.io/github/actions/workflow/status/sebastienrousseau/GameEngineLib/swift.yml?style=for-the-badge&logo=github" alt="Build" height="28" /></a>
   <a href="https://swift.org/package-manager/"><img src="https://img.shields.io/badge/SwiftPM-compatible-orange?style=for-the-badge&logo=swift" alt="SwiftPM" height="28" /></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/sebastienrousseau/GameEngineLib"><img src="https://img.shields.io/ossf-scorecard/github.com/sebastienrousseau/GameEngineLib?style=for-the-badge&label=OpenSSF%20Scorecard&logo=openssf" alt="OpenSSF Scorecard" height="28" /></a>
+  <a href="https://www.bestpractices.dev/projects/18106"><img src="https://www.bestpractices.dev/projects/18106/badge" alt="OpenSSF Best Practices" height="28" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue.svg?style=for-the-badge" alt="License: Apache-2.0 OR MIT" height="28" /></a>
   <a href="Package.swift"><img src="https://img.shields.io/badge/Swift-6.0+-93450a.svg?style=for-the-badge&logo=swift" alt="Swift 6.0+" height="28" /></a>
 </p>
