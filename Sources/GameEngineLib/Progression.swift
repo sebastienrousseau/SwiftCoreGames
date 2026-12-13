@@ -182,6 +182,7 @@ public enum ProgressionSystem {
     progress.totalRuns += 1
     progress.bestScores[summary.mode] = max(previousBest, summary.score)
 
+    var totalEctoplasmAwarded = ectoplasm
     var completed: [String] = []
     for definition in ProgressionCatalog.missions {
       guard let index = progress.missionStatuses.firstIndex(where: { $0.id == definition.id }),
@@ -206,6 +207,7 @@ public enum ProgressionSystem {
       if progress.missionStatuses[index].progress >= definition.target {
         progress.missionStatuses[index].isClaimed = true
         progress.ectoplasm += definition.rewardEctoplasm
+        totalEctoplasmAwarded += definition.rewardEctoplasm
         completed.append(definition.id)
       }
     }
@@ -216,7 +218,7 @@ public enum ProgressionSystem {
     progress.unlockedCosmeticIDs.formUnion(unlocks)
     return ProgressionUpdate(
       experienceAwarded: experience,
-      ectoplasmAwarded: ectoplasm,
+      ectoplasmAwarded: totalEctoplasmAwarded,
       levelsGained: progress.level - previousLevel,
       newlyUnlockedCosmeticIDs: unlocks,
       completedMissionIDs: completed,

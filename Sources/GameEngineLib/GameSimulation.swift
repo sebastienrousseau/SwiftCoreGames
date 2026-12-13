@@ -113,7 +113,15 @@ public struct GameSimulation: Sendable {
 
     append(UInt64(state.rulesVersion))
     append(state.seed)
-    append(UInt64(GameMode.allCases.firstIndex(of: state.mode)!))
+    let modeIndex: UInt64 =
+      switch state.mode {
+      case .classicRaid: 0
+      case .moonRush: 1
+      case .spiritZen: 2
+      case .dailyHaunt: 3
+      case .bossRaid: 4
+      }
+    append(modeIndex)
     append(state.tick)
     append(state.isPaused ? 1 : 0)
     append(UInt64(state.session.score))
@@ -217,11 +225,13 @@ public struct GameSimulation: Sendable {
       guard let index = state.pumpkins.firstIndex(where: { $0.id == pumpkin.id }) else { continue }
       if pumpkin.kind == .cursed {
         state.pumpkins.remove(at: index)
-        if state.mode != .spiritZen { _ = state.session.collideWithPumpkin() }
+        if state.mode != .spiritZen {
+          _ = state.session.collideWithPumpkin()
+          if state.session.lives == 1 { events.append(.lastChance) }
+        }
         state.statistics.collisions += 1
         comboTracker.breakCombo()
         events.append(.cursedTriggered(id: pumpkin.id, remainingLives: state.session.lives))
-        if state.session.lives == 1 { events.append(.lastChance) }
       } else if pumpkin.hitPoints > 1 {
         state.pumpkins[index].hitPoints -= 1
         events.append(
@@ -253,7 +263,7 @@ public struct GameSimulation: Sendable {
         state.statistics.collisions += 1
         comboTracker.breakCombo()
         events.append(.cursedTriggered(id: id, remainingLives: state.session.lives))
-        if state.session.lives == 1 { events.append(.lastChance) }
+        if state.mode != .spiritZen, state.session.lives == 1 { events.append(.lastChance) }
       } else if state.pumpkins[index].hitPoints > 1 {
         state.pumpkins[index].hitPoints -= 1
         events.append(.armoredHit(id: id, remainingHitPoints: state.pumpkins[index].hitPoints))
@@ -313,7 +323,7 @@ public struct GameSimulation: Sendable {
         comboTracker.breakCombo()
         state.statistics.collisions += 1
         events.append(.damaged(id: id, remainingLives: state.session.lives))
-        if state.session.lives == 1 { events.append(.lastChance) }
+        if state.mode != .spiritZen, state.session.lives == 1 { events.append(.lastChance) }
       }
     }
 
@@ -398,7 +408,9 @@ public struct GameSimulation: Sendable {
     scheduledSpawns = wave.spawns.map {
       ScheduledSpawn(tick: state.tick + UInt64($0.delayTicks), spawn: $0)
     }
-    nextWaveTick = state.tick + UInt64(wave.spawns.map(\.delayTicks).max()! + wave.restTicks)
+    var lastDelay = 0
+    for spawn in wave.spawns where spawn.delayTicks > lastDelay { lastDelay = spawn.delayTicks }
+    nextWaveTick = state.tick + UInt64(lastDelay + wave.restTicks)
     events.append(.waveStarted(index: state.waveIndex, pattern: wave.pattern))
   }
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.4.4] - 2026-10-13
+## [0.0.9] - 2026-10-13
 
 ### Added
 
@@ -8,7 +8,7 @@
 - Deterministic pumpkin slicing, combo tracking, and sweet collection without player damage penalties.
 - Comprehensive unit test coverage for all slice behaviors, maintaining 100% line and function coverage.
 
-## [0.4.3] - 2026-10-13
+## [0.0.8] - 2026-10-13
 
 ### Added
 
@@ -19,16 +19,16 @@
 
 - Updated license grants to dual Apache-2.0 OR MIT with aligned SPDX identifiers.
 
-## [0.4.2] - 2026-08-04
+## [0.0.7] - 2026-08-04
 
 - Enforce 100% function and line coverage for the deterministic engine in CI.
 - Add focused coverage for frenzy, replay validation, input routing, ranking, settings, and effects.
 
-## 0.4.1 - 2026-08-03
+## [0.0.6] - 2026-08-03
 
 - Fix a 32-bit integer shift trap when constructing seeded simulations on WebAssembly.
 
-## 0.4.0 - 2026-08-03
+## [0.0.5] - 2026-08-03
 
 - Add versioned player progression with missions, levels, rewards, and cosmetic unlocks.
 - Add per-mode run summaries and replay digests for trusted score submission.
@@ -37,7 +37,7 @@
 - Add configurable simulation difficulty without coupling rules to display size.
 - Enforce strict Swift formatting and collect test coverage in CI.
 
-## 0.3.0 - 2026-08-03
+## [0.0.4] - 2026-08-03
 
 - Add paced wave scheduling to the authoritative simulation.
 - Add Classic Raid, Moon Rush, Spirit Zen, Daily Haunt, and Boss Raid rules.
@@ -47,7 +47,7 @@
 - Add a semantic input router for digital, pointer, touch, remote, and controller hosts.
 - Validate 100,000 generated wave windows in the expanded test suite.
 
-## 0.2.0 - 2026-08-03
+## [0.0.3] - 2026-08-03
 
 - Add a deterministic fixed-timestep `GameSimulation`.
 - Add semantic move, direct-move, dash, shriek, and pause input actions.
@@ -57,10 +57,10 @@
 - Make `GameSession` codable for replay and persistence infrastructure.
 - Expand deterministic, bounds, replay, action, and wave tests.
 
-## 0.1.1 - 2026-07-31
+## [0.0.2] - 2026-07-31
 
 - Add shuffled seven-lane spawn distribution.
 
-## 0.1.0 - 2026-07-31
+## [0.0.1] - 2026-07-31
 
 - Initial reusable rules, spawning, combo, settings, and leaderboard package.

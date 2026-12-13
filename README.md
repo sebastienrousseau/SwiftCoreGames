@@ -50,7 +50,7 @@ Add GameEngineLib to your `Package.swift` dependencies:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/sebastienrousseau/GameEngineLib.git", from: "0.4.3")
+    .package(url: "https://github.com/sebastienrousseau/GameEngineLib.git", from: "0.0.9")
 ]
 ```
 
