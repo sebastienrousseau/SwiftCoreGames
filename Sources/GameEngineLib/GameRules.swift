@@ -1,5 +1,6 @@
 public enum GameRules {
-  public static let initialLives = 10
+  public static let initialLives = 3
+  public static let assistInitialLives = 10
   public static let initialSlices = 30
   public static let maximumSlices = 30
   public static let initialBooms = 50

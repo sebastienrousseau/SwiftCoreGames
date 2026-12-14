@@ -33,7 +33,7 @@ final class GameEngineLibTests: XCTestCase {
     XCTAssertEqual(session.avoidPumpkin(), 5)
     XCTAssertEqual(session.score, 25)
     for _ in 0..<10 { session.collectSweet(kind: 2) }
-    XCTAssertEqual(session.lives, 11)
+    XCTAssertEqual(session.lives, GameRules.initialLives + 1)
   }
 
   func testComboWindow() {
