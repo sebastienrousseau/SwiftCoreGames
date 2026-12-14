@@ -1,13 +1,17 @@
+import SwiftCore
+
 /// Authoritative, renderer-independent fixed-timestep game simulation.
 public struct GameSimulation: Sendable {
   public static let rulesVersion = 2
 
   public private(set) var state: GameState
   public let configuration: SimulationConfiguration
+  public private(set) var arcadePower: ArcadePowerState
 
   private var director: SpawnDirector
   private var waveComposer: WaveComposer
   private var comboTracker = ComboTracker()
+  private var arcadeRNG: SwiftCore.SeededRandomNumberGenerator
   private var nextEntityID = 1
   private var emittedGameOver = false
   private var scheduledSpawns: [ScheduledSpawn] = []
@@ -17,9 +21,13 @@ public struct GameSimulation: Sendable {
   public init(
     seed: UInt64,
     mode: GameMode = .classicRaid,
-    configuration: SimulationConfiguration = .standard
+    configuration: SimulationConfiguration = .standard,
+    blade: BladeStyle = .classic,
+    dojo: DojoTheme = .graveyardMoon
   ) {
     self.configuration = configuration
+    arcadePower = ArcadePowerState(blade: blade, dojo: dojo)
+    arcadeRNG = SwiftCore.SeededRandomNumberGenerator(seed: seed ^ 0xA2CA_DE01)
     director = SpawnDirector(seed: seed)
     waveComposer = WaveComposer(seed: seed)
     let remainingTicks = mode == .moonRush ? configuration.ticksPerSecond * 60 : nil
@@ -91,8 +99,11 @@ public struct GameSimulation: Sendable {
     advancePickup(events: &events)
     if state.ghost.dashCooldownTicks > 0 { state.ghost.dashCooldownTicks -= 1 }
     if state.frenzyTicksRemaining > 0 { state.frenzyTicksRemaining -= 1 }
+    arcadePower.advance(by: 1 / Double(configuration.ticksPerSecond))
     updateRechargeTimers()
-    updateModeTimer()
+    if !arcadePower.isFrozen {
+      updateModeTimer()
+    }
     scheduleWaveIfNeeded(events: &events)
     spawnScheduledPumpkins(events: &events)
     emitGameOverIfNeeded(into: &events)
@@ -211,6 +222,15 @@ public struct GameSimulation: Sendable {
     events.append(.shrieked(origin: origin, destroyedCount: hitIDs.count))
   }
 
+  /// Activates a special arcade power (freeze, frenzy, or doubleScore).
+  public mutating func activateSpecialPower(_ power: SpecialPowerKind) {
+    arcadePower.activate(power)
+    if power == .frenzy {
+      let ticks = Int(power.baseDuration * Double(configuration.ticksPerSecond))
+      state.frenzyTicksRemaining = max(state.frenzyTicksRemaining, ticks)
+    }
+  }
+
   private mutating func performSlice(
     from: Vector2,
     to: Vector2,
@@ -221,10 +241,14 @@ public struct GameSimulation: Sendable {
       distanceFromPoint($0.position, toSegmentFrom: from, to: to)
         <= $0.radius + bladeTolerance
     }
+    var slicedInSwipe = 0
     for pumpkin in hitPumpkins {
       guard let index = state.pumpkins.firstIndex(where: { $0.id == pumpkin.id }) else { continue }
       if pumpkin.kind == .cursed {
         state.pumpkins.remove(at: index)
+        if arcadePower.deflectCursedIfAvailable() {
+          continue
+        }
         if state.mode != .spiritZen {
           _ = state.session.collideWithPumpkin()
           if state.session.lives == 1 { events.append(.lastChance) }
@@ -238,8 +262,17 @@ public struct GameSimulation: Sendable {
           .armoredHit(id: pumpkin.id, remainingHitPoints: state.pumpkins[index].hitPoints))
       } else {
         state.pumpkins.remove(at: index)
+        slicedInSwipe += 1
         awardDestruction(id: pumpkin.id, events: &events)
       }
+    }
+    if slicedInSwipe >= 3 {
+      let breakdown = arcadePower.scoreSwipe(
+        slicedCount: slicedInSwipe,
+        basePointsPerPumpkin: 0,
+        rng: &arcadeRNG
+      )
+      _ = state.session.awardBonus(breakdown.totalPoints)
     }
 
     if let pickup = state.pickup,
@@ -289,7 +322,7 @@ public struct GameSimulation: Sendable {
   }
 
   private mutating func advancePumpkins(events: inout [GameEvent]) {
-    let delta = 1 / Double(configuration.ticksPerSecond)
+    let delta = (1 / Double(configuration.ticksPerSecond)) * arcadePower.timeScale
     for index in state.pumpkins.indices {
       state.pumpkins[index].position.x += state.pumpkins[index].velocity.x * delta
       state.pumpkins[index].position.y += state.pumpkins[index].velocity.y * delta
