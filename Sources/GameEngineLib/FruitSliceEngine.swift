@@ -1,0 +1,341 @@
+// SPDX-FileCopyrightText: 2026 Sebastien Rousseau
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+
+import Foundation
+import SwiftCore
+
+/// Authentic Fruit Ninja-style game modes.
+public enum FruitNinjaMode: String, CaseIterable, Codable, Sendable {
+  /// 3 lives (dropped fruit deducts a life) and bombs end the run immediately.
+  case classic
+  /// 90-second flow mode with no bombs and no drop penalties.
+  case zen
+  /// 60-second mode with Freeze, Frenzy, Double Score powers and bomb score penalties.
+  case arcade
+
+  public var durationSeconds: Double? {
+    switch self {
+    case .classic: nil
+    case .zen: 90.0
+    case .arcade: 60.0
+    }
+  }
+
+  public var initialLives: Int {
+    self == .classic ? 3 : 0
+  }
+
+  public var allowsBombs: Bool {
+    self != .zen
+  }
+
+  public var allowsPowers: Bool {
+    self == .arcade
+  }
+}
+
+/// Kind of object tossed into the arena.
+public enum TossedItemKind: Equatable, Codable, Sendable {
+  case pumpkin
+  case bomb
+  case power(SpecialPowerKind)
+}
+
+/// A single tossed object with parabolic arc physics.
+public struct TossedItem: Identifiable, Equatable, Codable, Sendable {
+  public let id: Int
+  public let kind: TossedItemKind
+  public let variant: Int
+  public var position: Vector2
+  public var velocity: Vector2
+  public var rotation: Double
+  public let angularVelocity: Double
+  public let radius: Double
+  public var hasRisen: Bool
+
+  public init(
+    id: Int,
+    kind: TossedItemKind,
+    variant: Int = 0,
+    position: Vector2,
+    velocity: Vector2,
+    rotation: Double = 0,
+    angularVelocity: Double = 0,
+    radius: Double = 0.055,
+    hasRisen: Bool = false
+  ) {
+    self.id = id
+    self.kind = kind
+    self.variant = variant
+    self.position = position
+    self.velocity = velocity
+    self.rotation = rotation
+    self.angularVelocity = angularVelocity
+    self.radius = radius
+    self.hasRisen = hasRisen
+  }
+}
+
+/// Typed events emitted by `FruitSliceEngine` so renderers can drive exact juice.
+public enum FruitNinjaEvent: Equatable, Codable, Sendable {
+  case sliced(id: Int, kind: TossedItemKind, position: Vector2, angle: Double, points: Int)
+  case combo(count: Int, bonus: Int, position: Vector2)
+  case critical(id: Int, bonus: Int, position: Vector2)
+  case bombSliced(id: Int, position: Vector2, fatal: Bool)
+  case powerActivated(SpecialPowerKind, position: Vector2)
+  case dropped(id: Int, remainingLives: Int)
+  case waveLaunched(count: Int)
+  case gameOver(score: Int, reason: FruitNinjaEndReason)
+}
+
+public enum FruitNinjaEndReason: String, Equatable, Codable, Sendable {
+  case threeDrops
+  case bomb
+  case timeUp
+}
+
+/// Pure, deterministic Fruit Ninja-style slicing simulation with parabolic toss physics,
+/// instant unlimited blade slicing (zero stamina lockout), and zero ghost collision deaths.
+public struct FruitSliceEngine: Sendable {
+  public static let gravity = 1.35
+  public static let bombPenalty = 10
+  public static let baseSlicePoints = 10
+
+  public let mode: FruitNinjaMode
+  public private(set) var score = 0
+  public private(set) var lives: Int
+  public private(set) var drops = 0
+  public private(set) var slicedCount = 0
+  public private(set) var bestCombo = 0
+  public private(set) var remainingSeconds: Double?
+  public private(set) var elapsedSeconds = 0.0
+  public private(set) var items: [TossedItem] = []
+  public private(set) var powerState: ArcadePowerState
+  public private(set) var isGameOver = false
+  public private(set) var endReason: FruitNinjaEndReason?
+
+  private var rng: SwiftCore.SeededRandomNumberGenerator
+  private var nextID = 1
+  private var nextWaveTime = 0.35
+
+  public init(
+    seed: UInt64,
+    mode: FruitNinjaMode = .classic,
+    blade: BladeStyle = .classic,
+    dojo: DojoTheme = .graveyardMoon
+  ) {
+    self.mode = mode
+    self.lives = mode.initialLives
+    self.remainingSeconds = mode.durationSeconds
+    self.powerState = ArcadePowerState(blade: blade, dojo: dojo)
+    self.rng = SwiftCore.SeededRandomNumberGenerator(seed: seed)
+  }
+
+  /// Advances physics, power timers, wave spawns, and drop checks by `deltaTime` seconds.
+  @discardableResult
+  public mutating func step(deltaTime rawDelta: Double) -> [FruitNinjaEvent] {
+    guard !isGameOver, rawDelta > 0, rawDelta.isFinite else { return [] }
+    let dt = min(0.05, rawDelta)
+    var events: [FruitNinjaEvent] = []
+
+    elapsedSeconds += dt
+    powerState.advance(by: dt)
+
+    if !powerState.isFrozen, let remaining = remainingSeconds {
+      let next = max(0, remaining - dt)
+      remainingSeconds = next
+      if next == 0 {
+        finish(reason: .timeUp, events: &events)
+        return events
+      }
+    }
+
+    let scaledDT = dt * powerState.timeScale
+    var survivors: [TossedItem] = []
+    survivors.reserveCapacity(items.count)
+
+    for var item in items {
+      item.position.x += item.velocity.x * scaledDT
+      item.position.y += item.velocity.y * scaledDT
+      item.velocity.y += Self.gravity * scaledDT
+      item.rotation += item.angularVelocity * scaledDT
+      if item.position.y < 0.92 {
+        item.hasRisen = true
+      }
+
+      if item.hasRisen && item.position.y - item.radius > 1.12 {
+        if mode == .classic, case .pumpkin = item.kind {
+          drops += 1
+          lives = max(0, lives - 1)
+          events.append(.dropped(id: item.id, remainingLives: lives))
+          if lives == 0 {
+            finish(reason: .threeDrops, events: &events)
+          }
+        }
+        continue
+      }
+      survivors.append(item)
+    }
+    items = survivors
+
+    if !isGameOver, elapsedSeconds >= nextWaveTime {
+      launchWave(events: &events)
+    }
+    return events
+  }
+
+  /// Immediately slices every item crossed by the segment `from -> to`.
+  /// Never locks out input or triggers ghost collisions.
+  @discardableResult
+  public mutating func slice(from: Vector2, to: Vector2) -> [FruitNinjaEvent] {
+    guard !isGameOver else { return [] }
+    let dx = to.x - from.x
+    let dy = to.y - from.y
+    let lengthSquared = dx * dx + dy * dy
+    guard lengthSquared >= 0.000_036 else { return [] }
+
+    let cutAngle = atan2(dy, dx)
+    let tolerance = 0.022
+    var remaining: [TossedItem] = []
+    var events: [FruitNinjaEvent] = []
+    var slicedPumpkins: [TossedItem] = []
+
+    for item in items {
+      let dist = distanceToSegment(item.position, from: from, to: to)
+      guard dist <= item.radius + tolerance else {
+        remaining.append(item)
+        continue
+      }
+
+      switch item.kind {
+      case .pumpkin:
+        slicedPumpkins.append(item)
+        slicedCount += 1
+        let base = powerState.isDoubleScore ? Self.baseSlicePoints * 2 : Self.baseSlicePoints
+        score += base
+        events.append(
+          .sliced(
+            id: item.id,
+            kind: item.kind,
+            position: item.position,
+            angle: cutAngle,
+            points: base
+          )
+        )
+        if rng.nextBool(probability: powerState.blade.criticalHitProbability) {
+          let crit = powerState.isDoubleScore ? 20 : 10
+          score += crit
+          events.append(.critical(id: item.id, bonus: crit, position: item.position))
+        }
+      case .power(let power):
+        powerState.activate(power)
+        events.append(
+          .sliced(
+            id: item.id,
+            kind: item.kind,
+            position: item.position,
+            angle: cutAngle,
+            points: 0
+          )
+        )
+        events.append(.powerActivated(power, position: item.position))
+      case .bomb:
+        if powerState.deflectCursedIfAvailable() {
+          events.append(.bombSliced(id: item.id, position: item.position, fatal: false))
+          continue
+        }
+        if mode == .classic {
+          events.append(.bombSliced(id: item.id, position: item.position, fatal: true))
+          finish(reason: .bomb, events: &events)
+        } else {
+          score = max(0, score - Self.bombPenalty)
+          events.append(.bombSliced(id: item.id, position: item.position, fatal: false))
+        }
+      }
+    }
+
+    items = remaining
+    if slicedPumpkins.count >= 3, let anchor = slicedPumpkins.last?.position {
+      let rawBonus = slicedPumpkins.count * powerState.dojo.swipeComboBonusPerExtra
+      let bonus = powerState.isDoubleScore ? rawBonus * 2 : rawBonus
+      score += bonus
+      bestCombo = max(bestCombo, slicedPumpkins.count)
+      events.append(.combo(count: slicedPumpkins.count, bonus: bonus, position: anchor))
+    } else if !slicedPumpkins.isEmpty {
+      bestCombo = max(bestCombo, slicedPumpkins.count)
+    }
+    return events
+  }
+
+  /// Launches a parabolic wave of pumpkins (plus occasional bombs or Arcade power-ups).
+  private mutating func launchWave(events: inout [FruitNinjaEvent]) {
+    let isFrenzy = powerState.isFrenzy
+    let baseCount = isFrenzy ? 4 : (1 + rng.nextInt(in: 0...min(4, 1 + Int(elapsedSeconds / 15))))
+    var launched = 0
+
+    for _ in 0..<baseCount {
+      items.append(makeItem(kind: .pumpkin))
+      launched += 1
+    }
+
+    if mode.allowsBombs, !isFrenzy, elapsedSeconds >= 2.0, rng.nextBool(probability: 0.28) {
+      items.append(makeItem(kind: .bomb))
+      launched += 1
+    }
+
+    if mode.allowsPowers, rng.nextBool(probability: 0.30) {
+      let powers = SpecialPowerKind.allCases
+      let picked = powers[rng.nextInt(in: 0...(powers.count - 1))]
+      items.append(makeItem(kind: .power(picked)))
+      launched += 1
+    }
+
+    events.append(.waveLaunched(count: launched))
+    let spacing = isFrenzy ? 0.65 : max(1.15, 2.2 - min(0.9, elapsedSeconds / 90.0))
+    nextWaveTime = elapsedSeconds + spacing + rng.nextDouble() * 0.45
+  }
+
+  private mutating func makeItem(kind: TossedItemKind) -> TossedItem {
+    let startX = 0.14 + rng.nextDouble() * 0.72
+    let driftBias = 0.5 - startX
+    let vx = driftBias * (0.45 + rng.nextDouble() * 0.45) + (rng.nextDouble() - 0.5) * 0.18
+    let vy = -(1.14 + rng.nextDouble() * 0.28)
+    let spin = (rng.nextDouble() - 0.5) * 5.0
+    let id = nextID
+    nextID += 1
+    let variant = rng.nextInt(in: 0...2)
+    return TossedItem(
+      id: id,
+      kind: kind,
+      variant: variant,
+      position: Vector2(x: startX, y: 1.08),
+      velocity: Vector2(x: vx, y: vy),
+      rotation: rng.nextDouble() * .pi * 2,
+      angularVelocity: spin,
+      radius: kind == .bomb ? 0.048 : 0.056
+    )
+  }
+
+  private mutating func finish(reason: FruitNinjaEndReason, events: inout [FruitNinjaEvent]) {
+    guard !isGameOver else { return }
+    isGameOver = true
+    endReason = reason
+    events.append(.gameOver(score: score, reason: reason))
+  }
+
+  #if DEBUG
+    public mutating func injectForTesting(items: [TossedItem]) {
+      self.items = items
+    }
+  #endif
+}
+
+private func distanceToSegment(_ point: Vector2, from start: Vector2, to end: Vector2) -> Double {
+  let sx = end.x - start.x
+  let sy = end.y - start.y
+  let lenSq = sx * sx + sy * sy
+  let t = min(1, max(0, ((point.x - start.x) * sx + (point.y - start.y) * sy) / lenSq))
+  let dx = point.x - (start.x + sx * t)
+  let dy = point.y - (start.y + sy * t)
+  return (dx * dx + dy * dy).squareRoot()
+}

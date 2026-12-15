@@ -19,25 +19,18 @@ final class SlicingBalanceTests: XCTestCase {
     )
     XCTAssertTrue(sim.state.pumpkins.contains { $0.id == 700 })
     XCTAssertFalse(events.contains { if case .destroyed = $0 { true } else { false } })
-    XCTAssertEqual(sim.bladeEnergy, 1.0, accuracy: 1e-6)
+    XCTAssertFalse(sim.bladeOverheated)
   }
 
-  func testContinuousScribblingOverheatsBladeAndRecharges() {
+  func testContinuousSlicingNeverOverheatsOrLocksInput() {
     var sim = GameSimulation(seed: 7)
-    for _ in 0..<2 {
+    for _ in 0..<12 {
       _ = sim.step(
         InputFrame(actions: [.slice(from: Vector2(x: 0.1, y: 0.5), to: Vector2(x: 0.9, y: 0.5))])
       )
     }
-    XCTAssertTrue(sim.bladeOverheated)
-    XCTAssertEqual(sim.bladeEnergy, 0, accuracy: 1e-6)
-
-    // Pausing briefly recovers blade energy and clears overheat.
-    for _ in 0..<20 {
-      _ = sim.step()
-    }
     XCTAssertFalse(sim.bladeOverheated)
-    XCTAssertGreaterThanOrEqual(sim.bladeEnergy, 0.35)
+    XCTAssertEqual(sim.bladeEnergy, 1.0, accuracy: 1e-6)
   }
 
   func testArmoredPumpkinHasPerSwipeHitImmunity() {

@@ -244,15 +244,10 @@ public struct GameSimulation: Sendable {
     events: inout [GameEvent]
   ) {
     let segmentLength = distance(from, to)
-    guard segmentLength >= 0.015, !bladeOverheated else { return }
+    guard segmentLength >= 0.008 else { return }
     slicedThisTick = true
-    let energyCost = max(0.08, segmentLength * 0.65)
-    bladeEnergy = max(0, bladeEnergy - energyCost)
-    if bladeEnergy == 0 {
-      bladeOverheated = true
-    }
 
-    let bladeTolerance = 0.018
+    let bladeTolerance = 0.028
     let hitPumpkins = state.pumpkins.filter {
       distanceFromPoint($0.position, toSegmentFrom: from, to: to)
         <= $0.radius + bladeTolerance
@@ -400,12 +395,8 @@ public struct GameSimulation: Sendable {
   }
 
   private mutating func advanceBladeEnergy() {
-    guard !slicedThisTick else { return }
-    let recovery = 1.8 / Double(configuration.ticksPerSecond)
-    bladeEnergy = min(1.0, bladeEnergy + recovery)
-    if bladeOverheated, bladeEnergy >= 0.35 {
-      bladeOverheated = false
-    }
+    bladeEnergy = 1.0
+    bladeOverheated = false
   }
 
   private mutating func advanceArmoredCooldowns() {
