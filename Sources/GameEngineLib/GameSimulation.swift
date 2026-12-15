@@ -7,11 +7,15 @@ public struct GameSimulation: Sendable {
   public private(set) var state: GameState
   public let configuration: SimulationConfiguration
   public private(set) var arcadePower: ArcadePowerState
+  public private(set) var bladeEnergy: Double = 1.0
+  public private(set) var bladeOverheated: Bool = false
 
   private var director: SpawnDirector
   private var waveComposer: WaveComposer
   private var comboTracker = ComboTracker()
   private var arcadeRNG: SwiftCore.SeededRandomNumberGenerator
+  private var armoredCooldowns: [Int: Int] = [:]
+  private var slicedThisTick = false
   private var nextEntityID = 1
   private var emittedGameOver = false
   private var scheduledSpawns: [ScheduledSpawn] = []
@@ -86,6 +90,7 @@ public struct GameSimulation: Sendable {
     }
     if let movement { moveGhost(movement) }
 
+    slicedThisTick = false
     for action in frame.actions {
       switch action {
       case .dash(let x, let y): performDash(Vector2(x: x, y: y), events: &events)
@@ -95,6 +100,8 @@ public struct GameSimulation: Sendable {
       }
     }
 
+    advanceBladeEnergy()
+    advanceArmoredCooldowns()
     advancePumpkins(events: &events)
     advancePickup(events: &events)
     if state.ghost.dashCooldownTicks > 0 { state.ghost.dashCooldownTicks -= 1 }
@@ -236,7 +243,16 @@ public struct GameSimulation: Sendable {
     to: Vector2,
     events: inout [GameEvent]
   ) {
-    let bladeTolerance = configuration.ghostRadius * 0.75 + 0.02
+    let segmentLength = distance(from, to)
+    guard segmentLength >= 0.015, !bladeOverheated else { return }
+    slicedThisTick = true
+    let energyCost = max(0.08, segmentLength * 0.65)
+    bladeEnergy = max(0, bladeEnergy - energyCost)
+    if bladeEnergy == 0 {
+      bladeOverheated = true
+    }
+
+    let bladeTolerance = 0.018
     let hitPumpkins = state.pumpkins.filter {
       distanceFromPoint($0.position, toSegmentFrom: from, to: to)
         <= $0.radius + bladeTolerance
@@ -257,7 +273,9 @@ public struct GameSimulation: Sendable {
         comboTracker.breakCombo()
         events.append(.cursedTriggered(id: pumpkin.id, remainingLives: state.session.lives))
       } else if pumpkin.hitPoints > 1 {
+        guard armoredCooldowns[pumpkin.id, default: 0] == 0 else { continue }
         state.pumpkins[index].hitPoints -= 1
+        armoredCooldowns[pumpkin.id] = max(1, configuration.ticksPerSecond / 4)
         events.append(
           .armoredHit(id: pumpkin.id, remainingHitPoints: state.pumpkins[index].hitPoints))
       } else {
@@ -366,10 +384,38 @@ public struct GameSimulation: Sendable {
     let avoided = state.pumpkins.filter { $0.position.y - $0.radius > 1 }.map(\.id)
     for id in avoided {
       guard let index = state.pumpkins.firstIndex(where: { $0.id == id }) else { continue }
-      state.pumpkins.remove(at: index)
-      let points = state.session.avoidPumpkin()
-      state.statistics.avoided += 1
-      events.append(.avoided(id: id, points: points))
+      let dropped = state.pumpkins.remove(at: index)
+      if state.mode == .classicRaid, dropped.kind != .cursed {
+        _ = state.session.collideWithPumpkin()
+        comboTracker.breakCombo()
+        state.statistics.collisions += 1
+        events.append(.damaged(id: id, remainingLives: state.session.lives))
+        if state.session.lives == 1 { events.append(.lastChance) }
+      } else {
+        let points = state.session.avoidPumpkin()
+        state.statistics.avoided += 1
+        events.append(.avoided(id: id, points: points))
+      }
+    }
+  }
+
+  private mutating func advanceBladeEnergy() {
+    guard !slicedThisTick else { return }
+    let recovery = 1.8 / Double(configuration.ticksPerSecond)
+    bladeEnergy = min(1.0, bladeEnergy + recovery)
+    if bladeOverheated, bladeEnergy >= 0.35 {
+      bladeOverheated = false
+    }
+  }
+
+  private mutating func advanceArmoredCooldowns() {
+    guard !armoredCooldowns.isEmpty else { return }
+    for (id, ticks) in armoredCooldowns {
+      if ticks <= 1 {
+        armoredCooldowns.removeValue(forKey: id)
+      } else {
+        armoredCooldowns[id] = ticks - 1
+      }
     }
   }
 
@@ -483,10 +529,12 @@ public struct GameSimulation: Sendable {
 
   private mutating func makePumpkin(plan: SpawnPlan) -> PumpkinState {
     let kind: PumpkinKind
+    let cursedCadence = max(4, 7 - state.waveIndex / 3)
     if plan.archetype == .heavy || (state.mode == .bossRaid && nextEntityID.isMultiple(of: 3)) {
       kind = .armored
-    } else if state.tick > UInt64(configuration.ticksPerSecond * 20),
-      nextEntityID.isMultiple(of: 11)
+    } else if state.mode != .spiritZen,
+      state.tick > UInt64(configuration.ticksPerSecond * 3),
+      nextEntityID.isMultiple(of: cursedCadence)
     {
       kind = .cursed
     } else {

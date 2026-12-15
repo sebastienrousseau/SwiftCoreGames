@@ -20,6 +20,8 @@ LINE_COVERAGE="$(printf '%s\n' "$TOTAL" | awk '{print $10}')"
 
 if [ "$FUNCTION_COVERAGE" != "100.00%" ] || [ "$LINE_COVERAGE" != "100.00%" ]; then
   echo "Coverage gate failed: functions=$FUNCTION_COVERAGE lines=$LINE_COVERAGE" >&2
+  xcrun llvm-cov show "$TEST_BINARY" -instr-profile="$PROFILE" -ignore-filename-regex='(Tests|\.build)' \
+    | grep -E '\|[[:space:]]*0\|' | head -n 40 >&2 || true
   exit 1
 fi
 
