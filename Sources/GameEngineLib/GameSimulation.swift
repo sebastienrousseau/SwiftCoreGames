@@ -279,6 +279,9 @@ public struct GameSimulation: Sendable {
       distanceFromPoint(pickup.position, toSegmentFrom: from, to: to) <= 0.05
     {
       let points = state.session.collectSweet(kind: pickup.kind)
+      if let power = pickup.specialPower {
+        activateSpecialPower(power)
+      }
       state.pickup = nil
       events.append(.pickupCollected(id: pickup.id, kind: pickup.kind, points: points))
       scheduleNextPickup()
@@ -377,6 +380,9 @@ public struct GameSimulation: Sendable {
       state.pickup = pickup
       if distance(pickup.position, state.ghost.position) <= configuration.ghostRadius + 0.035 {
         let points = state.session.collectSweet(kind: pickup.kind)
+        if let power = pickup.specialPower {
+          activateSpecialPower(power)
+        }
         state.pickup = nil
         events.append(.pickupCollected(id: pickup.id, kind: pickup.kind, points: points))
         scheduleNextPickup()
@@ -388,11 +394,15 @@ public struct GameSimulation: Sendable {
     } else if state.tick >= nextPickupTick {
       let kind = director.nextBonusKind(count: GameRules.sweetScores.count)
       let plan = director.nextPlan(elapsedTime: simulationTime, score: state.session.score)
+      let powers = SpecialPowerKind.allCases
+      let specialPower: SpecialPowerKind? =
+        nextEntityID.isMultiple(of: 3) ? powers[kind % powers.count] : nil
       let pickup = PickupState(
         id: nextEntityID,
         kind: kind,
         position: Vector2(x: plan.horizontalPosition, y: -0.06),
-        speed: 0.13
+        speed: 0.13,
+        specialPower: specialPower
       )
       nextEntityID += 1
       state.pickup = pickup

@@ -78,12 +78,20 @@ public struct PickupState: Identifiable, Equatable, Codable, Sendable {
   public let kind: Int
   public var position: Vector2
   public let speed: Double
+  public let specialPower: SpecialPowerKind?
 
-  public init(id: Int, kind: Int, position: Vector2, speed: Double) {
+  public init(
+    id: Int,
+    kind: Int,
+    position: Vector2,
+    speed: Double,
+    specialPower: SpecialPowerKind? = nil
+  ) {
     self.id = id
     self.kind = kind
     self.position = position
     self.speed = max(0, speed)
+    self.specialPower = specialPower
   }
 }
 
