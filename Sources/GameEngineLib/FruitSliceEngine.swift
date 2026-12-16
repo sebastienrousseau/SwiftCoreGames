@@ -41,6 +41,14 @@ public enum TossedItemKind: Equatable, Codable, Sendable {
   case power(SpecialPowerKind)
 }
 
+/// Launch origin for multi-angle waves.
+public enum LaunchOrigin: CaseIterable, Equatable, Codable, Sendable {
+  case bottom
+  case leftSide
+  case rightSide
+  case topDiagonal
+}
+
 /// A single tossed object with parabolic arc physics.
 public struct TossedItem: Identifiable, Equatable, Codable, Sendable {
   public let id: Int
@@ -52,6 +60,9 @@ public struct TossedItem: Identifiable, Equatable, Codable, Sendable {
   public let angularVelocity: Double
   public let radius: Double
   public var hasRisen: Bool
+  public var hitPoints: Int
+  public let maxHitPoints: Int
+  public var hitCooldown: Double
 
   public init(
     id: Int,
@@ -62,7 +73,9 @@ public struct TossedItem: Identifiable, Equatable, Codable, Sendable {
     rotation: Double = 0,
     angularVelocity: Double = 0,
     radius: Double = 0.055,
-    hasRisen: Bool = false
+    hasRisen: Bool = false,
+    hitPoints: Int = 1,
+    hitCooldown: Double = 0
   ) {
     self.id = id
     self.kind = kind
@@ -73,12 +86,16 @@ public struct TossedItem: Identifiable, Equatable, Codable, Sendable {
     self.angularVelocity = angularVelocity
     self.radius = radius
     self.hasRisen = hasRisen
+    self.hitPoints = hitPoints
+    self.maxHitPoints = hitPoints
+    self.hitCooldown = hitCooldown
   }
 }
 
 /// Typed events emitted by `FruitSliceEngine` so renderers can drive exact juice.
 public enum FruitNinjaEvent: Equatable, Codable, Sendable {
   case sliced(id: Int, kind: TossedItemKind, position: Vector2, angle: Double, points: Int)
+  case bossHit(id: Int, remainingHitPoints: Int, position: Vector2)
   case combo(count: Int, bonus: Int, position: Vector2)
   case critical(id: Int, bonus: Int, position: Vector2)
   case bombSliced(id: Int, position: Vector2, fatal: Bool)
@@ -159,11 +176,16 @@ public struct FruitSliceEngine: Sendable {
       item.position.y += item.velocity.y * scaledDT
       item.velocity.y += Self.gravity * scaledDT
       item.rotation += item.angularVelocity * scaledDT
+      if item.hitCooldown > 0 {
+        item.hitCooldown = max(0, item.hitCooldown - scaledDT)
+      }
       if item.position.y < 0.92 {
         item.hasRisen = true
       }
 
-      if item.hasRisen && item.position.y - item.radius > 1.12 {
+      let offHorizontal = item.position.x < -0.15 || item.position.x > 1.15
+      let offBottom = item.hasRisen && item.position.y - item.radius > 1.12
+      if offHorizontal || offBottom {
         if mode == .classic, case .pumpkin = item.kind {
           drops += 1
           lives = max(0, lives - 1)
@@ -209,9 +231,30 @@ public struct FruitSliceEngine: Sendable {
 
       switch item.kind {
       case .pumpkin:
+        if item.hitCooldown > 0 {
+          remaining.append(item)
+          continue
+        }
+        if item.hitPoints > 1 {
+          var updated = item
+          updated.hitPoints -= 1
+          updated.hitCooldown = 0.14
+          let hitPts = powerState.isDoubleScore ? 30 : 15
+          score += hitPts
+          remaining.append(updated)
+          events.append(
+            .bossHit(
+              id: item.id,
+              remainingHitPoints: updated.hitPoints,
+              position: item.position
+            )
+          )
+          continue
+        }
         slicedPumpkins.append(item)
         slicedCount += 1
-        let base = powerState.isDoubleScore ? Self.baseSlicePoints * 2 : Self.baseSlicePoints
+        let finalRaw = item.maxHitPoints > 1 ? 50 : Self.baseSlicePoints
+        let base = powerState.isDoubleScore ? finalRaw * 2 : finalRaw
         score += base
         events.append(
           .sliced(
@@ -267,26 +310,47 @@ public struct FruitSliceEngine: Sendable {
     return events
   }
 
-  /// Launches a parabolic wave of pumpkins (plus occasional bombs or Arcade power-ups).
+  /// Launches a multi-angle wave of pumpkins (plus occasional boss, bombs, or power-ups).
   private mutating func launchWave(events: inout [FruitNinjaEvent]) {
     let isFrenzy = powerState.isFrenzy
     let baseCount = isFrenzy ? 4 : (1 + rng.nextInt(in: 0...min(4, 1 + Int(elapsedSeconds / 15))))
+    let pattern = rng.nextInt(in: 0...3)
     var launched = 0
 
-    for _ in 0..<baseCount {
-      items.append(makeItem(kind: .pumpkin))
+    for index in 0..<baseCount {
+      let origin: LaunchOrigin
+      switch pattern {
+      case 1:
+        origin = index.isMultiple(of: 2) ? .leftSide : .rightSide
+      case 2:
+        origin = index == 0 ? .bottom : (index.isMultiple(of: 2) ? .leftSide : .rightSide)
+      case 3:
+        origin = index == 0 ? .topDiagonal : .bottom
+      default:
+        origin = .bottom
+      }
+      items.append(makeItem(kind: .pumpkin, origin: origin))
+      launched += 1
+    }
+
+    if !isFrenzy, elapsedSeconds >= 10.0, rng.nextBool(probability: 0.18) {
+      items.append(makeItem(kind: .pumpkin, origin: .bottom, isBoss: true))
       launched += 1
     }
 
     if mode.allowsBombs, !isFrenzy, elapsedSeconds >= 2.0, rng.nextBool(probability: 0.28) {
-      items.append(makeItem(kind: .bomb))
+      let origins = LaunchOrigin.allCases
+      let origin = origins[rng.nextInt(in: 0...(origins.count - 1))]
+      items.append(makeItem(kind: .bomb, origin: origin))
       launched += 1
     }
 
     if mode.allowsPowers, rng.nextBool(probability: 0.30) {
       let powers = SpecialPowerKind.allCases
       let picked = powers[rng.nextInt(in: 0...(powers.count - 1))]
-      items.append(makeItem(kind: .power(picked)))
+      let origins = LaunchOrigin.allCases
+      let origin = origins[rng.nextInt(in: 0...(origins.count - 1))]
+      items.append(makeItem(kind: .power(picked), origin: origin))
       launched += 1
     }
 
@@ -295,24 +359,61 @@ public struct FruitSliceEngine: Sendable {
     nextWaveTime = elapsedSeconds + spacing + rng.nextDouble() * 0.45
   }
 
-  private mutating func makeItem(kind: TossedItemKind) -> TossedItem {
-    let startX = 0.14 + rng.nextDouble() * 0.72
-    let driftBias = 0.5 - startX
-    let vx = driftBias * (0.45 + rng.nextDouble() * 0.45) + (rng.nextDouble() - 0.5) * 0.18
-    let vy = -(1.14 + rng.nextDouble() * 0.28)
+  private mutating func makeItem(
+    kind: TossedItemKind,
+    origin: LaunchOrigin,
+    isBoss: Bool = false
+  ) -> TossedItem {
+    let startX: Double
+    let startY: Double
+    let vx: Double
+    let vy: Double
+    let hasRisen: Bool
+
+    switch origin {
+    case .bottom:
+      startX = 0.14 + rng.nextDouble() * 0.72
+      startY = 1.08
+      let driftBias = 0.5 - startX
+      vx = driftBias * (0.45 + rng.nextDouble() * 0.45) + (rng.nextDouble() - 0.5) * 0.18
+      vy = -(1.14 + rng.nextDouble() * 0.28)
+      hasRisen = false
+    case .leftSide:
+      startX = -0.05
+      startY = 0.35 + rng.nextDouble() * 0.45
+      vx = 0.65 + rng.nextDouble() * 0.40
+      vy = -(0.65 + rng.nextDouble() * 0.40)
+      hasRisen = true
+    case .rightSide:
+      startX = 1.05
+      startY = 0.35 + rng.nextDouble() * 0.45
+      vx = -(0.65 + rng.nextDouble() * 0.40)
+      vy = -(0.65 + rng.nextDouble() * 0.40)
+      hasRisen = true
+    case .topDiagonal:
+      startX = 0.18 + rng.nextDouble() * 0.64
+      startY = -0.06
+      vx = (rng.nextDouble() - 0.5) * 0.70
+      vy = 0.25 + rng.nextDouble() * 0.30
+      hasRisen = true
+    }
+
     let spin = (rng.nextDouble() - 0.5) * 5.0
     let id = nextID
     nextID += 1
     let variant = rng.nextInt(in: 0...2)
+    let radius = isBoss ? 0.088 : (kind == .bomb ? 0.048 : 0.056)
     return TossedItem(
       id: id,
       kind: kind,
       variant: variant,
-      position: Vector2(x: startX, y: 1.08),
+      position: Vector2(x: startX, y: startY),
       velocity: Vector2(x: vx, y: vy),
       rotation: rng.nextDouble() * .pi * 2,
       angularVelocity: spin,
-      radius: kind == .bomb ? 0.048 : 0.056
+      radius: radius,
+      hasRisen: hasRisen,
+      hitPoints: isBoss ? 3 : 1
     )
   }
 

@@ -149,4 +149,143 @@ final class FruitSliceEngineTests: XCTestCase {
     XCTAssertTrue(sawBomb)
     XCTAssertTrue(sawPower)
   }
+
+  func testMultiAngleWavesAndBossPumpkin() {
+    var bossEngine = FruitSliceEngine(seed: 1, mode: .zen)
+    bossEngine.injectForTesting(items: [
+      TossedItem(
+        id: 901,
+        kind: .pumpkin,
+        position: Vector2(x: 0.5, y: 0.5),
+        velocity: .zero,
+        radius: 0.088,
+        hasRisen: true,
+        hitPoints: 3
+      )
+    ])
+
+    let hit1 = bossEngine.slice(from: Vector2(x: 0.3, y: 0.5), to: Vector2(x: 0.7, y: 0.5))
+    XCTAssertTrue(
+      hit1.contains {
+        if case .bossHit(id: 901, remainingHitPoints: 2, position: _) = $0 { true } else { false }
+      }
+    )
+    XCTAssertEqual(bossEngine.score, 15)
+
+    // Immediate follow-up swipe is ignored while hitCooldown > 0.
+    let cooldownIgnored = bossEngine.slice(
+      from: Vector2(x: 0.3, y: 0.5),
+      to: Vector2(x: 0.7, y: 0.5)
+    )
+    XCTAssertTrue(cooldownIgnored.isEmpty)
+    XCTAssertEqual(bossEngine.score, 15)
+
+    for _ in 0..<4 { _ = bossEngine.step(deltaTime: 0.05) }
+    bossEngine.injectForTesting(items: [
+      TossedItem(
+        id: 901,
+        kind: .pumpkin,
+        position: Vector2(x: 0.5, y: 0.5),
+        velocity: .zero,
+        radius: 0.088,
+        hasRisen: true,
+        hitPoints: 2
+      )
+    ])
+    let hit2 = bossEngine.slice(from: Vector2(x: 0.3, y: 0.5), to: Vector2(x: 0.7, y: 0.5))
+    XCTAssertTrue(
+      hit2.contains {
+        if case .bossHit(id: 901, remainingHitPoints: 1, position: _) = $0 { true } else { false }
+      }
+    )
+    XCTAssertEqual(bossEngine.score, 30)
+
+    // Final boss shatter: use item with maxHitPoints > 1 by giving hitPoints: 2 with 4x0.05 steps.
+    var finalBoss = FruitSliceEngine(seed: 10, mode: .zen)
+    finalBoss.injectForTesting(items: [
+      TossedItem(
+        id: 910,
+        kind: .pumpkin,
+        position: Vector2(x: 0.5, y: 0.5),
+        velocity: Vector2(x: 0, y: -0.2),
+        radius: 0.088,
+        hasRisen: true,
+        hitPoints: 2
+      )
+    ])
+    _ = finalBoss.slice(from: Vector2(x: 0.3, y: 0.5), to: Vector2(x: 0.7, y: 0.5))
+    XCTAssertEqual(finalBoss.score, 15)
+    for _ in 0..<4 { _ = finalBoss.step(deltaTime: 0.05) }
+    let hit3 = finalBoss.slice(from: Vector2(x: 0.3, y: 0.5), to: Vector2(x: 0.7, y: 0.5))
+    XCTAssertTrue(
+      hit3.contains {
+        if case .sliced(id: 910, kind: .pumpkin, position: _, angle: _, points: 50) = $0 {
+          true
+        } else {
+          false
+        }
+      }
+    )
+    XCTAssertGreaterThanOrEqual(finalBoss.score, 65)
+
+    // Double score boss hit & shatter.
+    var doubleBoss = FruitSliceEngine(seed: 2, mode: .arcade)
+    doubleBoss.injectForTesting(items: [
+      TossedItem(
+        id: 902,
+        kind: .power(.doubleScore),
+        position: Vector2(x: 0.2, y: 0.5),
+        velocity: .zero,
+        hasRisen: true
+      ),
+      TossedItem(
+        id: 903,
+        kind: .pumpkin,
+        position: Vector2(x: 0.6, y: 0.5),
+        velocity: Vector2(x: 0, y: -0.2),
+        radius: 0.088,
+        hasRisen: true,
+        hitPoints: 2
+      ),
+    ])
+    _ = doubleBoss.slice(from: Vector2(x: 0.1, y: 0.5), to: Vector2(x: 0.8, y: 0.5))
+    XCTAssertEqual(doubleBoss.score, 30)
+    for _ in 0..<4 { _ = doubleBoss.step(deltaTime: 0.05) }
+    _ = doubleBoss.slice(from: Vector2(x: 0.4, y: 0.5), to: Vector2(x: 0.8, y: 0.5))
+    XCTAssertEqual(doubleBoss.score, 130)
+
+    // Offscreen horizontal cleanup counts as a drop in classic mode.
+    var offscreen = FruitSliceEngine(seed: 3, mode: .classic)
+    offscreen.injectForTesting(items: [
+      TossedItem(
+        id: 904,
+        kind: .pumpkin,
+        position: Vector2(x: -0.14, y: 0.5),
+        velocity: Vector2(x: -0.5, y: 0),
+        hasRisen: true
+      )
+    ])
+    let dropEvents = offscreen.step(deltaTime: 0.1)
+    XCTAssertTrue(dropEvents.contains { if case .dropped = $0 { true } else { false } })
+
+    // Run 35 seconds of Zen waves to exercise multi-angle origins and boss spawns.
+    var multi = FruitSliceEngine(seed: 99, mode: .zen)
+    var sawLeft = false
+    var sawRight = false
+    var sawTop = false
+    var sawBoss = false
+    for _ in 0..<700 {
+      _ = multi.step(deltaTime: 0.05)
+      for item in multi.items {
+        if item.position.x < 0 { sawLeft = true }
+        if item.position.x > 1 { sawRight = true }
+        if item.position.y < 0 { sawTop = true }
+        if item.maxHitPoints > 1 { sawBoss = true }
+      }
+    }
+    XCTAssertTrue(sawLeft)
+    XCTAssertTrue(sawRight)
+    XCTAssertTrue(sawTop)
+    XCTAssertTrue(sawBoss)
+  }
 }
