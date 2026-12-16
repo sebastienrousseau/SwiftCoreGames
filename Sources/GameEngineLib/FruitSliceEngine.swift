@@ -102,6 +102,10 @@ public enum FruitNinjaEvent: Equatable, Codable, Sendable {
   case powerActivated(SpecialPowerKind, position: Vector2)
   case dropped(id: Int, remainingLives: Int)
   case ghostHit(id: Int, kind: TossedItemKind, remainingLives: Int, position: Vector2)
+  case bombParried(id: Int, bonus: Int, position: Vector2)
+  case blitz(level: Int, bonus: Int, position: Vector2)
+  case soulHarvestActivated(position: Vector2)
+  case bossFinisherReady(id: Int, position: Vector2)
   case waveLaunched(count: Int)
   case gameOver(score: Int, reason: FruitNinjaEndReason)
 }
@@ -131,12 +135,20 @@ public struct FruitSliceEngine: Sendable {
   public private(set) var ghostHitCooldown = 0.0
   public private(set) var items: [TossedItem] = []
   public private(set) var powerState: ArcadePowerState
+  public private(set) var blitzLevel = 0
+  public private(set) var blitzRemaining = 0.0
+  public private(set) var soulCharge = 0.0
+  public private(set) var soulFeverRemaining = 0.0
+  public private(set) var bossFinisherRemaining = 0.0
   public private(set) var isGameOver = false
   public private(set) var endReason: FruitNinjaEndReason?
 
   private var rng: SwiftCore.SeededRandomNumberGenerator
   private var nextID = 1
   private var nextWaveTime = 0.35
+  private var activeComboCount = 0
+  private var comboWindowRemaining = 0.0
+  private var comboAnchor = Vector2(x: 0.5, y: 0.5)
 
   public init(
     seed: UInt64,
@@ -165,6 +177,27 @@ public struct FruitSliceEngine: Sendable {
     if ghostHitCooldown > 0 {
       ghostHitCooldown = max(0, ghostHitCooldown - dt)
     }
+    if blitzRemaining > 0 {
+      blitzRemaining = max(0, blitzRemaining - dt)
+      if blitzRemaining == 0 {
+        blitzLevel = 0
+      }
+    }
+    if soulFeverRemaining > 0 {
+      soulFeverRemaining = max(0, soulFeverRemaining - dt)
+    }
+    if bossFinisherRemaining > 0 {
+      bossFinisherRemaining = max(0, bossFinisherRemaining - dt)
+    }
+    if comboWindowRemaining > 0 {
+      comboWindowRemaining = max(0, comboWindowRemaining - dt)
+      if comboWindowRemaining == 0 {
+        if activeComboCount >= 3 {
+          awardCombo(count: activeComboCount, anchor: comboAnchor, events: &events)
+        }
+        activeComboCount = 0
+      }
+    }
     powerState.advance(by: dt)
 
     if !powerState.isFrozen, let remaining = remainingSeconds {
@@ -176,7 +209,8 @@ public struct FruitSliceEngine: Sendable {
       }
     }
 
-    let scaledDT = dt * powerState.timeScale
+    let bossScale = bossFinisherRemaining > 0 ? 0.35 : 1.0
+    let scaledDT = dt * powerState.timeScale * bossScale
     var survivors: [TossedItem] = []
     survivors.reserveCapacity(items.count)
 
@@ -186,7 +220,7 @@ public struct FruitSliceEngine: Sendable {
       item.velocity.y += Self.gravity * scaledDT
       item.rotation += item.angularVelocity * scaledDT
       if item.hitCooldown > 0 {
-        item.hitCooldown = max(0, item.hitCooldown - scaledDT)
+        item.hitCooldown = max(0, item.hitCooldown - dt)
       }
       if item.position.y < 0.92 {
         item.hasRisen = true
@@ -246,7 +280,11 @@ public struct FruitSliceEngine: Sendable {
   /// Immediately slices every item crossed by the segment `from -> to`.
   /// Never locks out input or triggers ghost collisions.
   @discardableResult
-  public mutating func slice(from: Vector2, to: Vector2) -> [FruitNinjaEvent] {
+  public mutating func slice(
+    from: Vector2,
+    to: Vector2,
+    isFreshFlick: Bool = false
+  ) -> [FruitNinjaEvent] {
     guard !isGameOver else { return [] }
     let dx = to.x - from.x
     let dy = to.y - from.y
@@ -276,7 +314,7 @@ public struct FruitSliceEngine: Sendable {
           var updated = item
           updated.hitPoints -= 1
           updated.hitCooldown = 0.14
-          let hitPts = powerState.isDoubleScore ? 30 : 15
+          let hitPts = (powerState.isDoubleScore || soulFeverRemaining > 0) ? 30 : 15
           score += hitPts
           remaining.append(updated)
           events.append(
@@ -286,12 +324,20 @@ public struct FruitSliceEngine: Sendable {
               position: item.position
             )
           )
+          if updated.hitPoints == 1 {
+            bossFinisherRemaining = 0.60
+            events.append(.bossFinisherReady(id: item.id, position: item.position))
+          }
           continue
         }
         slicedPumpkins.append(item)
         slicedCount += 1
+        activeComboCount += 1
+        comboWindowRemaining = 0.18
+        comboAnchor = item.position
         let finalRaw = item.maxHitPoints > 1 ? 50 : Self.baseSlicePoints
-        let base = powerState.isDoubleScore ? finalRaw * 2 : finalRaw
+        let doubleActive = powerState.isDoubleScore || soulFeverRemaining > 0
+        let base = doubleActive ? finalRaw * 2 : finalRaw
         score += base
         events.append(
           .sliced(
@@ -302,8 +348,16 @@ public struct FruitSliceEngine: Sendable {
             points: base
           )
         )
+        if soulFeverRemaining <= 0 {
+          soulCharge = min(1.0, soulCharge + 0.10)
+          if soulCharge >= 0.999 {
+            soulCharge = 0
+            soulFeverRemaining = 4.0
+            events.append(.soulHarvestActivated(position: item.position))
+          }
+        }
         if rng.nextBool(probability: powerState.blade.criticalHitProbability) {
-          let crit = powerState.isDoubleScore ? 20 : 10
+          let crit = doubleActive ? 20 : 10
           score += crit
           events.append(.critical(id: item.id, bonus: crit, position: item.position))
         }
@@ -320,6 +374,12 @@ public struct FruitSliceEngine: Sendable {
         )
         events.append(.powerActivated(power, position: item.position))
       case .bomb:
+        if isFreshFlick {
+          let parryBonus = 25
+          score += parryBonus
+          events.append(.bombParried(id: item.id, bonus: parryBonus, position: item.position))
+          continue
+        }
         if powerState.deflectCursedIfAvailable() {
           events.append(.bombSliced(id: item.id, position: item.position, fatal: false))
           continue
@@ -336,15 +396,33 @@ public struct FruitSliceEngine: Sendable {
 
     items = remaining
     if slicedPumpkins.count >= 3, let anchor = slicedPumpkins.last?.position {
-      let rawBonus = slicedPumpkins.count * powerState.dojo.swipeComboBonusPerExtra
-      let bonus = powerState.isDoubleScore ? rawBonus * 2 : rawBonus
-      score += bonus
-      bestCombo = max(bestCombo, slicedPumpkins.count)
-      events.append(.combo(count: slicedPumpkins.count, bonus: bonus, position: anchor))
+      awardCombo(count: slicedPumpkins.count, anchor: anchor, events: &events)
+      activeComboCount = 0
+      comboWindowRemaining = 0
     } else if !slicedPumpkins.isEmpty {
       bestCombo = max(bestCombo, slicedPumpkins.count)
     }
     return events
+  }
+
+  private mutating func awardCombo(
+    count: Int,
+    anchor: Vector2,
+    events: inout [FruitNinjaEvent]
+  ) {
+    let rawBonus = count * powerState.dojo.swipeComboBonusPerExtra
+    let doubleActive = powerState.isDoubleScore || soulFeverRemaining > 0
+    let bonus = doubleActive ? rawBonus * 2 : rawBonus
+    score += bonus
+    bestCombo = max(bestCombo, count)
+    events.append(.combo(count: count, bonus: bonus, position: anchor))
+    blitzLevel = min(6, blitzLevel + 1)
+    blitzRemaining = 4.0
+    if blitzLevel >= 2 {
+      let blitzBonus = blitzLevel * 5
+      score += blitzBonus
+      events.append(.blitz(level: blitzLevel, bonus: blitzBonus, position: anchor))
+    }
   }
 
   /// Launches a multi-angle wave of pumpkins (plus occasional boss, bombs, or power-ups).

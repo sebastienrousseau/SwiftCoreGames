@@ -356,4 +356,113 @@ final class FruitSliceEngineTests: XCTestCase {
     }
     XCTAssertTrue(sawBomb)
   }
+
+  func testWindowedComboBlitzParrySoulHarvestAndBossFinisher() {
+    // 1. Sliding 0.18s combo window + Blitz escalation + cooldown reset.
+    var comboEngine = FruitSliceEngine(seed: 31, mode: .zen)
+    comboEngine.injectForTesting(items: [
+      TossedItem(id: 1, kind: .pumpkin, position: Vector2(x: 0.2, y: 0.5), velocity: .zero),
+      TossedItem(id: 2, kind: .pumpkin, position: Vector2(x: 0.5, y: 0.5), velocity: .zero),
+      TossedItem(id: 3, kind: .pumpkin, position: Vector2(x: 0.8, y: 0.2), velocity: .zero),
+    ])
+    let firstTwo = comboEngine.slice(from: Vector2(x: 0.1, y: 0.5), to: Vector2(x: 0.6, y: 0.5))
+    XCTAssertFalse(firstTwo.contains { if case .combo = $0 { true } else { false } })
+    _ = comboEngine.step(deltaTime: 0.05)
+    _ = comboEngine.slice(from: Vector2(x: 0.7, y: 0.2), to: Vector2(x: 0.9, y: 0.2))
+    var windowEvents: [FruitNinjaEvent] = []
+    for _ in 0..<5 {
+      windowEvents.append(contentsOf: comboEngine.step(deltaTime: 0.05))
+    }
+    XCTAssertTrue(
+      windowEvents.contains {
+        if case .combo(count: 3, bonus: _, position: _) = $0 { true } else { false }
+      }
+    )
+    XCTAssertEqual(comboEngine.blitzLevel, 1)
+
+    // Second 3x combo within 4.0s triggers Blitz level 2.
+    comboEngine.injectForTesting(items: [
+      TossedItem(id: 4, kind: .pumpkin, position: Vector2(x: 0.2, y: 0.5), velocity: .zero),
+      TossedItem(id: 5, kind: .pumpkin, position: Vector2(x: 0.5, y: 0.5), velocity: .zero),
+      TossedItem(id: 6, kind: .pumpkin, position: Vector2(x: 0.8, y: 0.5), velocity: .zero),
+    ])
+    let blitzEvents = comboEngine.slice(from: Vector2(x: 0.1, y: 0.5), to: Vector2(x: 0.9, y: 0.5))
+    XCTAssertTrue(
+      blitzEvents.contains {
+        if case .blitz(level: 2, bonus: 10, position: _) = $0 { true } else { false }
+      }
+    )
+    for _ in 0..<85 { _ = comboEngine.step(deltaTime: 0.05) }
+    XCTAssertEqual(comboEngine.blitzLevel, 0)
+
+    // 2. Ectoplasm Bomb Parry on fresh flick in Classic mode.
+    var parryEngine = FruitSliceEngine(seed: 32, mode: .classic)
+    parryEngine.injectForTesting(items: [
+      TossedItem(id: 10, kind: .bomb, position: Vector2(x: 0.5, y: 0.5), velocity: .zero)
+    ])
+    let parryEvents = parryEngine.slice(
+      from: Vector2(x: 0.3, y: 0.5),
+      to: Vector2(x: 0.7, y: 0.5),
+      isFreshFlick: true
+    )
+    XCTAssertFalse(parryEngine.isGameOver)
+    XCTAssertEqual(parryEngine.score, 25)
+    XCTAssertTrue(
+      parryEvents.contains {
+        if case .bombParried(id: 10, bonus: 25, position: _) = $0 { true } else { false }
+      }
+    )
+
+    // 3. Soul Harvest Fever gauge fills across 10 slices and doubles points.
+    var soulEngine = FruitSliceEngine(seed: 33, mode: .zen)
+    for i in 1...10 {
+      soulEngine.injectForTesting(items: [
+        TossedItem(id: 100 + i, kind: .pumpkin, position: Vector2(x: 0.5, y: 0.5), velocity: .zero)
+      ])
+      let evs = soulEngine.slice(from: Vector2(x: 0.4, y: 0.5), to: Vector2(x: 0.6, y: 0.5))
+      if i == 10 {
+        XCTAssertTrue(
+          evs.contains { if case .soulHarvestActivated = $0 { true } else { false } }
+        )
+      }
+    }
+    XCTAssertGreaterThan(soulEngine.soulFeverRemaining, 3.5)
+    soulEngine.injectForTesting(items: [
+      TossedItem(id: 199, kind: .pumpkin, position: Vector2(x: 0.5, y: 0.5), velocity: .zero)
+    ])
+    let feverSlice = soulEngine.slice(from: Vector2(x: 0.4, y: 0.5), to: Vector2(x: 0.6, y: 0.5))
+    XCTAssertTrue(
+      feverSlice.contains {
+        if case .sliced(id: 199, kind: .pumpkin, position: _, angle: _, points: 20) = $0 {
+          true
+        } else {
+          false
+        }
+      }
+    )
+    for _ in 0..<85 { _ = soulEngine.step(deltaTime: 0.05) }
+    XCTAssertEqual(soulEngine.soulFeverRemaining, 0)
+
+    // 4. Boss Finisher slow-mo when hitPoints drops to 1.
+    var bossEngine = FruitSliceEngine(seed: 34, mode: .zen)
+    bossEngine.injectForTesting(items: [
+      TossedItem(
+        id: 200,
+        kind: .pumpkin,
+        position: Vector2(x: 0.5, y: 0.5),
+        velocity: .zero,
+        radius: 0.088,
+        hitPoints: 2
+      )
+    ])
+    let bossEvents = bossEngine.slice(from: Vector2(x: 0.3, y: 0.5), to: Vector2(x: 0.7, y: 0.5))
+    XCTAssertTrue(
+      bossEvents.contains {
+        if case .bossFinisherReady(id: 200, position: _) = $0 { true } else { false }
+      }
+    )
+    XCTAssertGreaterThan(bossEngine.bossFinisherRemaining, 0.5)
+    for _ in 0..<15 { _ = bossEngine.step(deltaTime: 0.05) }
+    XCTAssertEqual(bossEngine.bossFinisherRemaining, 0)
+  }
 }
