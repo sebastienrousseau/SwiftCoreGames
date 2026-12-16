@@ -101,6 +101,7 @@ public enum FruitNinjaEvent: Equatable, Codable, Sendable {
   case bombSliced(id: Int, position: Vector2, fatal: Bool)
   case powerActivated(SpecialPowerKind, position: Vector2)
   case dropped(id: Int, remainingLives: Int)
+  case ghostHit(id: Int, kind: TossedItemKind, remainingLives: Int, position: Vector2)
   case waveLaunched(count: Int)
   case gameOver(score: Int, reason: FruitNinjaEndReason)
 }
@@ -108,11 +109,12 @@ public enum FruitNinjaEvent: Equatable, Codable, Sendable {
 public enum FruitNinjaEndReason: String, Equatable, Codable, Sendable {
   case threeDrops
   case bomb
+  case ghostHit
   case timeUp
 }
 
 /// Pure, deterministic Fruit Ninja-style slicing simulation with parabolic toss physics,
-/// instant unlimited blade slicing (zero stamina lockout), and zero ghost collision deaths.
+/// instant unlimited blade slicing (zero stamina lockout), and ghost hazard collisions.
 public struct FruitSliceEngine: Sendable {
   public static let gravity = 1.35
   public static let bombPenalty = 10
@@ -126,6 +128,7 @@ public struct FruitSliceEngine: Sendable {
   public private(set) var bestCombo = 0
   public private(set) var remainingSeconds: Double?
   public private(set) var elapsedSeconds = 0.0
+  public private(set) var ghostHitCooldown = 0.0
   public private(set) var items: [TossedItem] = []
   public private(set) var powerState: ArcadePowerState
   public private(set) var isGameOver = false
@@ -148,14 +151,20 @@ public struct FruitSliceEngine: Sendable {
     self.rng = SwiftCore.SeededRandomNumberGenerator(seed: seed)
   }
 
-  /// Advances physics, power timers, wave spawns, and drop checks by `deltaTime` seconds.
+  /// Advances physics, power timers, wave spawns, and drop/ghost checks by `deltaTime` seconds.
   @discardableResult
-  public mutating func step(deltaTime rawDelta: Double) -> [FruitNinjaEvent] {
+  public mutating func step(
+    deltaTime rawDelta: Double,
+    ghostPosition: Vector2? = nil
+  ) -> [FruitNinjaEvent] {
     guard !isGameOver, rawDelta > 0, rawDelta.isFinite else { return [] }
     let dt = min(0.05, rawDelta)
     var events: [FruitNinjaEvent] = []
 
     elapsedSeconds += dt
+    if ghostHitCooldown > 0 {
+      ghostHitCooldown = max(0, ghostHitCooldown - dt)
+    }
     powerState.advance(by: dt)
 
     if !powerState.isFrozen, let remaining = remainingSeconds {
@@ -195,6 +204,34 @@ public struct FruitSliceEngine: Sendable {
           }
         }
         continue
+      }
+
+      if let ghostPos = ghostPosition, ghostHitCooldown <= 0,
+        item.kind == .pumpkin || item.kind == .bomb
+      {
+        let gx = item.position.x - ghostPos.x
+        let gy = item.position.y - ghostPos.y
+        let hitRadius = item.radius + 0.036
+        if gx * gx + gy * gy <= hitRadius * hitRadius {
+          ghostHitCooldown = 1.1
+          if mode == .classic {
+            lives = max(0, lives - 1)
+          } else {
+            score = max(0, score - Self.bombPenalty)
+          }
+          events.append(
+            .ghostHit(
+              id: item.id,
+              kind: item.kind,
+              remainingLives: lives,
+              position: ghostPos
+            )
+          )
+          if mode == .classic, lives == 0 {
+            finish(reason: .ghostHit, events: &events)
+          }
+          continue
+        }
       }
       survivors.append(item)
     }

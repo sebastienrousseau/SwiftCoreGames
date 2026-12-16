@@ -288,4 +288,58 @@ final class FruitSliceEngineTests: XCTestCase {
     XCTAssertTrue(sawTop)
     XCTAssertTrue(sawBoss)
   }
+
+  func testGhostHitTakesLivesInClassicAndPenalizesTimedMode() {
+    var classic = FruitSliceEngine(seed: 5, mode: .classic)
+    let center = Vector2(x: 0.5, y: 0.5)
+    classic.injectForTesting(items: [
+      TossedItem(id: 1, kind: .pumpkin, position: center, velocity: .zero)
+    ])
+
+    let hit1 = classic.step(deltaTime: 0.016, ghostPosition: center)
+    XCTAssertEqual(classic.lives, 2)
+    XCTAssertGreaterThan(classic.ghostHitCooldown, 0)
+    XCTAssertTrue(hit1.contains { if case .ghostHit = $0 { true } else { false } })
+
+    // Cooldown prevents losing multiple lives on the same tick window.
+    classic.injectForTesting(items: [
+      TossedItem(id: 2, kind: .pumpkin, position: center, velocity: .zero)
+    ])
+    _ = classic.step(deltaTime: 0.016, ghostPosition: center)
+    XCTAssertEqual(classic.lives, 2)
+
+    // Clear items before stepping past the 1.1s cooldown so nothing drops offscreen.
+    classic.injectForTesting(items: [])
+    for _ in 0..<25 { _ = classic.step(deltaTime: 0.05) }
+    classic.injectForTesting(items: [
+      TossedItem(id: 10, kind: .bomb, position: center, velocity: .zero)
+    ])
+    _ = classic.step(deltaTime: 0.016, ghostPosition: center)
+    XCTAssertEqual(classic.lives, 1)
+
+    for _ in 0..<25 { _ = classic.step(deltaTime: 0.05) }
+    classic.injectForTesting(items: [
+      TossedItem(id: 11, kind: .pumpkin, position: center, velocity: .zero)
+    ])
+    let fatal = classic.step(deltaTime: 0.016, ghostPosition: center)
+    XCTAssertEqual(classic.lives, 0)
+    XCTAssertTrue(classic.isGameOver)
+    XCTAssertEqual(classic.endReason, .ghostHit)
+    XCTAssertTrue(
+      fatal.contains {
+        if case .gameOver(score: _, reason: .ghostHit) = $0 { true } else { false }
+      }
+    )
+
+    // Timed mode deducts score when ghost is hit.
+    var arcade = FruitSliceEngine(seed: 6, mode: .arcade)
+    arcade.injectForTesting(items: [
+      TossedItem(id: 20, kind: .pumpkin, position: Vector2(x: 0.2, y: 0.5), velocity: .zero),
+      TossedItem(id: 21, kind: .bomb, position: center, velocity: .zero),
+    ])
+    _ = arcade.slice(from: Vector2(x: 0.1, y: 0.5), to: Vector2(x: 0.3, y: 0.5))
+    let before = arcade.score
+    _ = arcade.step(deltaTime: 0.016, ghostPosition: center)
+    XCTAssertEqual(arcade.score, max(0, before - FruitSliceEngine.bombPenalty))
+  }
 }
