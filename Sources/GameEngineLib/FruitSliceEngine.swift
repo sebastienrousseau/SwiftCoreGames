@@ -377,8 +377,22 @@ public struct FruitSliceEngine: Sendable {
 
     if mode.allowsBombs, !isFrenzy, elapsedSeconds >= 2.0, rng.nextBool(probability: 0.28) {
       let origins = LaunchOrigin.allCases
-      let origin = origins[rng.nextInt(in: 0...(origins.count - 1))]
-      items.append(makeItem(kind: .bomb, origin: origin))
+      var bomb = makeItem(
+        kind: .bomb,
+        origin: origins[rng.nextInt(in: 0...(origins.count - 1))]
+      )
+      let nearPumpkin = items.contains { item in
+        item.kind == .pumpkin
+          && abs(item.position.x - bomb.position.x) < 0.14
+          && abs(item.position.y - bomb.position.y) < 0.18
+      }
+      if nearPumpkin {
+        bomb.position.x =
+          bomb.position.x < 0.5
+          ? min(0.90, bomb.position.x + 0.22)
+          : max(0.10, bomb.position.x - 0.22)
+      }
+      items.append(bomb)
       launched += 1
     }
 

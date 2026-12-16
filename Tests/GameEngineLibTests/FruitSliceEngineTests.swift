@@ -342,4 +342,18 @@ final class FruitSliceEngineTests: XCTestCase {
     _ = arcade.step(deltaTime: 0.016, ghostPosition: center)
     XCTAssertEqual(arcade.score, max(0, before - FruitSliceEngine.bombPenalty))
   }
+
+  func testBombSpacingAcrossArcadeWaves() {
+    var sawBomb = false
+    for seed: UInt64 in 1...20 {
+      var engine = FruitSliceEngine(seed: seed, mode: .arcade)
+      for _ in 0..<500 {
+        _ = engine.step(deltaTime: 0.05)
+        if engine.items.contains(where: { $0.kind == .bomb }) {
+          sawBomb = true
+        }
+      }
+    }
+    XCTAssertTrue(sawBomb)
+  }
 }
