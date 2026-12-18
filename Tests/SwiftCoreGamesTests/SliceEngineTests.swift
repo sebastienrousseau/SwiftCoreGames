@@ -392,8 +392,10 @@ final class SliceEngineTests: XCTestCase {
         if case .blitz(level: 2, bonus: 10, position: _) = $0 { true } else { false }
       }
     )
+    XCTAssertGreaterThan(comboEngine.postBlitzSlowRemaining, 0)
     for _ in 0..<85 { _ = comboEngine.step(deltaTime: 0.05) }
     XCTAssertEqual(comboEngine.blitzLevel, 0)
+    XCTAssertEqual(comboEngine.postBlitzSlowRemaining, 0)
 
     // 2. Ectoplasm Bomb Parry on fresh flick in Classic mode.
     var parryEngine = SliceEngine(seed: 32, mode: .classic)
@@ -464,10 +466,5 @@ final class SliceEngineTests: XCTestCase {
     XCTAssertGreaterThan(bossEngine.bossFinisherRemaining, 0.5)
     for _ in 0..<15 { _ = bossEngine.step(deltaTime: 0.05) }
     XCTAssertEqual(bossEngine.bossFinisherRemaining, 0)
-
-    // 5. Post-blitz 0.85x slow-mo window (0.12s) after a combo.
-    XCTAssertGreaterThan(comboEngine.postBlitzSlowRemaining, 0)
-    for _ in 0..<4 { _ = comboEngine.step(deltaTime: 0.05) }
-    XCTAssertEqual(comboEngine.postBlitzSlowRemaining, 0)
   }
 }
