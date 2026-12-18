@@ -52,6 +52,14 @@ final class GameWorldThemeTests: XCTestCase {
     XCTAssertNotNil(data)
     let decoded = data.flatMap { try? JSONDecoder().decode([GameWorldTheme].self, from: $0) }
     XCTAssertEqual(decoded, GameWorldTheme.allCases)
+
+    var duel = DuelScoreState()
+    duel.recordPoints(normalizedX: 0.25, points: 5)
+    duel.recordPoints(normalizedX: 0.75, points: 8)
+    duel.recordPoints(normalizedX: 0.75, points: -10)
+    XCTAssertEqual(duel.p1Score, 5)
+    XCTAssertEqual(duel.p2Score, 0)
+    XCTAssertEqual(duel.winnerSummary, "P1 WINS! 5 - 0")
   }
 
   func testPondRicochetAndCloseCallGrazing() {

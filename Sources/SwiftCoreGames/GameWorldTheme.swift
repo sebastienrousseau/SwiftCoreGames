@@ -161,3 +161,31 @@ public struct ParentalGateChallenge: Equatable, Sendable {
     candidate == answer
   }
 }
+
+/// Shared split-arena Local 2P Duel score tracker across Apple, Linux, and Web.
+public struct DuelScoreState: Equatable, Codable, Sendable {
+  public private(set) var p1Score: Int
+  public private(set) var p2Score: Int
+
+  public init(p1Score: Int = 0, p2Score: Int = 0) {
+    self.p1Score = p1Score
+    self.p2Score = p2Score
+  }
+
+  public mutating func recordPoints(normalizedX: Double, points: Int) {
+    if normalizedX < 0.5 {
+      p1Score = max(0, p1Score + points)
+    } else {
+      p2Score = max(0, p2Score + points)
+    }
+  }
+
+  public var winnerSummary: String {
+    if p1Score > p2Score {
+      return "P1 WINS! \(p1Score) - \(p2Score)"
+    } else if p2Score > p1Score {
+      return "P2 WINS! \(p2Score) - \(p1Score)"
+    }
+    return "TIE GAME! \(p1Score) - \(p2Score)"
+  }
+}
