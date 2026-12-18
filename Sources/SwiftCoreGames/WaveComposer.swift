@@ -52,7 +52,7 @@ public struct WaveComposer: Sendable {
     let pattern = nextPattern(progress: progress)
     let interval = max(12, Int(34 - progress * 16))
     let rest = max(24, Int(82 - progress * 34))
-    let direction = random.integer(in: 0..<2) == 0 ? 1 : -1
+    let direction = Int.random(in: 0..<2, using: &random) == 0 ? 1 : -1
     let archetype: (Int) -> PumpkinArchetype = { index in
       if progress > 0.65, index.isMultiple(of: 4) { return .heavy }
       if progress > 0.35, index.isMultiple(of: 3) { return .swift }
@@ -95,7 +95,7 @@ public struct WaveComposer: Sendable {
       }
     case .breathingSpace:
       spawns = [
-        WaveSpawn(lane: random.integer(in: 1..<6), delayTicks: 0, archetype: .standard)
+        WaveSpawn(lane: Int.random(in: 1..<6, using: &random), delayTicks: 0, archetype: .standard)
       ]
     }
     return WavePlan(pattern: pattern, spawns: spawns, restTicks: rest)
@@ -123,7 +123,7 @@ public struct WaveComposer: Sendable {
   private mutating func shuffle<T>(_ values: inout [T]) {
     guard values.count > 1 else { return }
     for index in stride(from: values.count - 1, through: 1, by: -1) {
-      values.swapAt(index, random.integer(in: 0..<(index + 1)))
+      values.swapAt(index, Int.random(in: 0..<(index + 1, using: &random)))
     }
   }
 }
