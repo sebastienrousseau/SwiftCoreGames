@@ -123,7 +123,7 @@ public struct WaveComposer: Sendable {
   private mutating func shuffle<T>(_ values: inout [T]) {
     guard values.count > 1 else { return }
     for index in stride(from: values.count - 1, through: 1, by: -1) {
-      values.swapAt(index, Int.random(in: 0..<(index + 1, using: &random)))
+      values.swapAt(index, Int.random(in: 0..<(index + 1), using: &random))
     }
   }
 }

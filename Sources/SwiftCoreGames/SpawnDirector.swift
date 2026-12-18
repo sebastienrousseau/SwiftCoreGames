@@ -42,7 +42,7 @@ public struct SpawnDirector: Sendable {
     let lane = nextLane()
     previousLane = lane
     let laneWidth = 0.82 / Double(laneCount)
-    let jitter = Double.random(in: (-laneWidth * 0.32, using: &random)...(laneWidth * 0.32))
+    let jitter = Double.random(in: (-laneWidth * 0.32)...(laneWidth * 0.32), using: &random)
     let horizontal = 0.09 + (Double(lane) + 0.5) * laneWidth + jitter
     let archetype = chooseArchetype(progress: progress)
     let baseSpeed = Double.random(in: 78...126, using: &random) * (1 + progress * 0.72)
@@ -70,7 +70,7 @@ public struct SpawnDirector: Sendable {
     if laneBag.isEmpty {
       laneBag = Array(0..<laneCount)
       for index in stride(from: laneBag.count - 1, through: 1, by: -1) {
-        laneBag.swapAt(index, Int.random(in: 0..<(index + 1, using: &random)))
+        laneBag.swapAt(index, Int.random(in: 0..<(index + 1), using: &random))
       }
       if laneBag.last == previousLane,
         let replacement = laneBag.firstIndex(where: { $0 != previousLane })
