@@ -148,6 +148,7 @@ public struct SliceEngine: Sendable {
   public private(set) var soulCharge = 0.0
   public private(set) var soulFeverRemaining = 0.0
   public private(set) var bossFinisherRemaining = 0.0
+  public private(set) var postBlitzSlowRemaining = 0.0
   public private(set) var isGameOver = false
   public private(set) var endReason: RunEndReason?
   public let kidMode: Bool
@@ -185,7 +186,11 @@ public struct SliceEngine: Sendable {
     ghostPosition: Vector2? = nil
   ) -> [SliceEvent] {
     guard !isGameOver, rawDelta > 0, rawDelta.isFinite else { return [] }
-    let dt = min(0.05, rawDelta)
+    let baseDt = min(0.05, rawDelta)
+    let dt = postBlitzSlowRemaining > 0 ? baseDt * 0.85 : baseDt
+    if postBlitzSlowRemaining > 0 {
+      postBlitzSlowRemaining = max(0, postBlitzSlowRemaining - baseDt)
+    }
     var events: [SliceEvent] = []
 
     elapsedSeconds += dt
@@ -500,6 +505,7 @@ public struct SliceEngine: Sendable {
     events.append(.combo(count: count, bonus: bonus, position: anchor))
     blitzLevel = min(6, blitzLevel + 1)
     blitzRemaining = 4.0
+    postBlitzSlowRemaining = 0.12
     if blitzLevel >= 2 {
       let blitzBonus = blitzLevel * 5
       score += blitzBonus

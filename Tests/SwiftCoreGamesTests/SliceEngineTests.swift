@@ -464,5 +464,10 @@ final class SliceEngineTests: XCTestCase {
     XCTAssertGreaterThan(bossEngine.bossFinisherRemaining, 0.5)
     for _ in 0..<15 { _ = bossEngine.step(deltaTime: 0.05) }
     XCTAssertEqual(bossEngine.bossFinisherRemaining, 0)
+
+    // 5. Post-blitz 0.85x slow-mo window (0.12s) after a combo.
+    XCTAssertGreaterThan(comboEngine.postBlitzSlowRemaining, 0)
+    for _ in 0..<4 { _ = comboEngine.step(deltaTime: 0.05) }
+    XCTAssertEqual(comboEngine.postBlitzSlowRemaining, 0)
   }
 }
