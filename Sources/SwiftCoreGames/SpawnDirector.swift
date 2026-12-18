@@ -49,13 +49,29 @@ public struct SpawnDirector: Sendable {
     let attributes: (speed: Double, drift: Double, scale: Double)
     switch archetype {
     case .standard:
-      attributes = (baseSpeed, Double.random(in: -12...12, using: &random), Double.random(in: 0.92...1.08, using: &random))
+      attributes = (
+        baseSpeed,
+        Double.random(in: -12...12, using: &random),
+        Double.random(in: 0.92...1.08, using: &random)
+      )
     case .swift:
-      attributes = (baseSpeed * 1.32, Double.random(in: -18...18, using: &random), Double.random(in: 0.78...0.94, using: &random))
+      attributes = (
+        baseSpeed * 1.32,
+        Double.random(in: -18...18, using: &random),
+        Double.random(in: 0.78...0.94, using: &random)
+      )
     case .drifting:
-      attributes = (baseSpeed * 0.92, Double.random(in: -48...48, using: &random), Double.random(in: 0.9...1.05, using: &random))
+      attributes = (
+        baseSpeed * 0.92,
+        Double.random(in: -48...48, using: &random),
+        Double.random(in: 0.9...1.05, using: &random)
+      )
     case .heavy:
-      attributes = (baseSpeed * 0.78, Double.random(in: -8...8, using: &random), Double.random(in: 1.1...1.28, using: &random))
+      attributes = (
+        baseSpeed * 0.78,
+        Double.random(in: -8...8, using: &random),
+        Double.random(in: 1.1...1.28, using: &random)
+      )
     }
     return SpawnPlan(
       horizontalPosition: horizontal,
@@ -90,7 +106,9 @@ public struct SpawnDirector: Sendable {
   }
 
   public mutating func nextBonusDelay() -> Double { Double.random(in: 2.6...6.2, using: &random) }
-  public mutating func nextBonusKind(count: Int) -> Int { Int.random(in: 0..<count, using: &random) }
+  public mutating func nextBonusKind(count: Int) -> Int {
+    Int.random(in: 0..<count, using: &random)
+  }
   public mutating func particleVelocity() -> (x: Double, y: Double) {
     (Double.random(in: -85...85, using: &random), Double.random(in: -70...105, using: &random))
   }
