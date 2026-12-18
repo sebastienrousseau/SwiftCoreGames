@@ -150,6 +150,7 @@ public struct FruitSliceEngine: Sendable {
   public private(set) var bossFinisherRemaining = 0.0
   public private(set) var isGameOver = false
   public private(set) var endReason: FruitNinjaEndReason?
+  public let kidMode: Bool
 
   private var rng: SwiftCore.SeededRandomNumberGenerator
   private var nextID = 1
@@ -165,10 +166,12 @@ public struct FruitSliceEngine: Sendable {
     mode: FruitNinjaMode = .classic,
     blade: BladeStyle = .classic,
     dojo: DojoTheme = .graveyardMoon,
-    world: GameWorldTheme = .pumpkinRaid
+    world: GameWorldTheme = .pumpkinRaid,
+    kidMode: Bool = false
   ) {
     self.mode = mode
     self.world = world
+    self.kidMode = kidMode
     self.lives = mode.initialLives
     self.remainingSeconds = mode.durationSeconds
     self.powerState = ArcadePowerState(blade: blade, dojo: dojo)
@@ -272,7 +275,7 @@ public struct FruitSliceEngine: Sendable {
       let offHorizontal = item.position.x < -0.15 || item.position.x > 1.15
       let offBottom = item.hasRisen && item.position.y - item.radius > 1.12
       if offHorizontal || offBottom {
-        if mode == .classic, case .pumpkin = item.kind {
+        if !kidMode, mode == .classic, case .pumpkin = item.kind {
           drops += 1
           lives = max(0, lives - 1)
           events.append(.dropped(id: item.id, remainingLives: lives))
@@ -291,7 +294,9 @@ public struct FruitSliceEngine: Sendable {
         let hitRadius = item.radius + 0.036
         if gx * gx + gy * gy <= hitRadius * hitRadius {
           ghostHitCooldown = 1.1
-          if mode == .classic {
+          if kidMode {
+            score = max(0, score)
+          } else if mode == .classic {
             lives = max(0, lives - 1)
           } else {
             score = max(0, score - Self.bombPenalty)
@@ -304,7 +309,7 @@ public struct FruitSliceEngine: Sendable {
               position: ghostPos
             )
           )
-          if mode == .classic, lives == 0 {
+          if !kidMode, mode == .classic, lives == 0 {
             finish(reason: .ghostHit, events: &events)
           }
           continue
@@ -459,7 +464,9 @@ public struct FruitSliceEngine: Sendable {
           events.append(.bombSliced(id: item.id, position: item.position, fatal: false))
           continue
         }
-        if mode == .classic {
+        if kidMode {
+          events.append(.bombSliced(id: item.id, position: item.position, fatal: false))
+        } else if mode == .classic {
           events.append(.bombSliced(id: item.id, position: item.position, fatal: true))
           finish(reason: .bomb, events: &events)
         } else {

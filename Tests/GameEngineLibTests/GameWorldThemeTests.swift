@@ -147,4 +147,75 @@ final class GameWorldThemeTests: XCTestCase {
     _ = winter.step(deltaTime: 0.016, ghostPosition: Vector2(x: 0.50, y: 0.5))
     XCTAssertEqual(winter.items.count, 1)
   }
+
+  func testKidModeNoFail() {
+    var engine = FruitSliceEngine(
+      seed: 42,
+      mode: .classic,
+      world: .pumpkinRaid,
+      kidMode: true
+    )
+    XCTAssertTrue(engine.kidMode)
+    engine.injectForTesting(items: [
+      TossedItem(
+        id: 1,
+        kind: .pumpkin,
+        position: Vector2(x: 0.5, y: 1.25),
+        velocity: Vector2(x: 0, y: 0.5),
+        hasRisen: true
+      ),
+      TossedItem(
+        id: 2,
+        kind: .pumpkin,
+        position: Vector2(x: 0.5, y: 0.5),
+        velocity: Vector2(x: 0, y: 0),
+        hasRisen: true
+      ),
+      TossedItem(
+        id: 3,
+        kind: .bomb,
+        position: Vector2(x: 0.2, y: 0.5),
+        velocity: Vector2(x: 0, y: 0),
+        hasRisen: true
+      ),
+    ])
+    let stepEvents = engine.step(deltaTime: 0.02, ghostPosition: Vector2(x: 0.5, y: 0.5))
+    XCTAssertFalse(engine.isGameOver)
+    XCTAssertEqual(engine.lives, 3)
+    XCTAssertTrue(
+      stepEvents.contains {
+        if case .ghostHit(id: 2, _, remainingLives: 3, _) = $0 {
+          return true
+        }
+        return false
+      }
+    )
+
+    let bombEvents = engine.slice(
+      from: Vector2(x: 0.1, y: 0.5),
+      to: Vector2(x: 0.3, y: 0.5),
+      isFreshFlick: false
+    )
+    XCTAssertFalse(engine.isGameOver)
+    XCTAssertTrue(
+      bombEvents.contains {
+        if case .bombSliced(id: 3, _, fatal: false) = $0 {
+          return true
+        }
+        return false
+      }
+    )
+  }
+
+  func testStickerCatalogAndParentalGate() {
+    XCTAssertEqual(StickerCatalog.all.count, 12)
+    XCTAssertEqual(StickerCatalog.unlocked(totalSlices: 15).map(\.id), ["candy-corn-crown"])
+    let newly = StickerCatalog.newlyUnlocked(previousSlices: 15, currentSlices: 30)
+    XCTAssertEqual(newly.map(\.id), ["boo-lantern", "frosty-top-hat", "golden-duckling"])
+
+    let gate = ParentalGateChallenge.make(seed: 14)
+    XCTAssertEqual(gate.prompt, "16 + 7 = ?")
+    XCTAssertTrue(gate.verify(23))
+    XCTAssertFalse(gate.verify(22))
+  }
 }

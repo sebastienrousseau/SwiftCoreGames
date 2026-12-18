@@ -82,3 +82,73 @@ public struct DailyChallengeSpec: Equatable, Sendable {
     )
   }
 }
+
+/// Seasonal collectible sticker unlocked by total slices across worlds.
+public struct StickerItem: Equatable, Hashable, Sendable {
+  public let id: String
+  public let title: String
+  public let world: GameWorldTheme
+  public let requiredSlices: Int
+
+  public init(id: String, title: String, world: GameWorldTheme, requiredSlices: Int) {
+    self.id = id
+    self.title = title
+    self.world = world
+    self.requiredSlices = requiredSlices
+  }
+}
+
+/// Twelve seasonal collectibles across Halloween, Winter, and Spring.
+public enum StickerCatalog {
+  public static let all: [StickerItem] = [
+    StickerItem(
+      id: "candy-corn-crown", title: "CANDY CORN CROWN", world: .pumpkinRaid, requiredSlices: 10),
+    StickerItem(
+      id: "boo-lantern", title: "BOO LANTERN", world: .pumpkinRaid, requiredSlices: 30),
+    StickerItem(
+      id: "ectoplasm-blade", title: "ECTOPLASM BLADE", world: .pumpkinRaid, requiredSlices: 75),
+    StickerItem(
+      id: "spectral-crown", title: "SPECTRAL CROWN", world: .pumpkinRaid, requiredSlices: 150),
+    StickerItem(
+      id: "frosty-top-hat", title: "SNOWMAN HAT", world: .snowmanDodge, requiredSlices: 20),
+    StickerItem(
+      id: "peppermint-cane", title: "PEPPERMINT CANE", world: .snowmanDodge, requiredSlices: 50),
+    StickerItem(
+      id: "aurora-scarf", title: "AURORA SCARF", world: .snowmanDodge, requiredSlices: 100),
+    StickerItem(
+      id: "blizzard-star", title: "BLIZZARD STAR", world: .snowmanDodge, requiredSlices: 200),
+    StickerItem(
+      id: "golden-duckling", title: "GOLDEN DUCKLING", world: .uglyDuckling, requiredSlices: 25),
+    StickerItem(
+      id: "lily-pad-badge", title: "LILY PAD BADGE", world: .uglyDuckling, requiredSlices: 60),
+    StickerItem(
+      id: "painted-egg", title: "PAINTED EGG", world: .uglyDuckling, requiredSlices: 120),
+    StickerItem(
+      id: "royal-swan-feather", title: "ROYAL SWAN FEATHER", world: .uglyDuckling,
+      requiredSlices: 250),
+  ]
+
+  public static func unlocked(totalSlices: Int) -> [StickerItem] {
+    all.filter { totalSlices >= $0.requiredSlices }
+  }
+
+  public static func newlyUnlocked(previousSlices: Int, currentSlices: Int) -> [StickerItem] {
+    all.filter { $0.requiredSlices > previousSlices && $0.requiredSlices <= currentSlices }
+  }
+}
+
+/// Deterministic App Store Kids Category parental gate math challenge.
+public struct ParentalGateChallenge: Equatable, Sendable {
+  public let prompt: String
+  public let answer: Int
+
+  public static func make(seed: UInt64) -> ParentalGateChallenge {
+    let lhs = 11 + Int(seed % 9)
+    let rhs = 6 + Int((seed / 9) % 8)
+    return ParentalGateChallenge(prompt: "\(lhs) + \(rhs) = ?", answer: lhs + rhs)
+  }
+
+  public func verify(_ candidate: Int) -> Bool {
+    candidate == answer
+  }
+}
