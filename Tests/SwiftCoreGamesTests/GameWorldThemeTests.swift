@@ -3,7 +3,7 @@
 
 import Foundation
 import XCTest
-@testable import GameEngineLib
+@testable import SwiftCoreGames
 
 final class GameWorldThemeTests: XCTestCase {
   func testClampingAndCycling() {
@@ -52,11 +52,11 @@ final class GameWorldThemeTests: XCTestCase {
   }
 
   func testPondRicochetAndCloseCallGrazing() {
-    var duckEngine = FruitSliceEngine(seed: 7, mode: .zen, world: .uglyDuckling)
+    var duckEngine = SliceEngine(seed: 7, mode: .zen, world: .uglyDuckling)
     duckEngine.injectForTesting(items: [
       TossedItem(
         id: 1,
-        kind: .pumpkin,
+        kind: .target,
         position: Vector2(x: 0.5, y: 0.93),
         velocity: Vector2(x: 0, y: 0.6),
         hasRisen: true,
@@ -73,7 +73,7 @@ final class GameWorldThemeTests: XCTestCase {
       }
     )
 
-    var snowEngine = FruitSliceEngine(seed: 9, mode: .arcade, world: .snowmanDodge)
+    var snowEngine = SliceEngine(seed: 9, mode: .arcade, world: .snowmanDodge)
     snowEngine.injectForTesting(items: [
       TossedItem(
         id: 2,
@@ -104,10 +104,10 @@ final class GameWorldThemeTests: XCTestCase {
   }
 
   func testBossSplitAndFrostTrailSlow() {
-    var halloween = FruitSliceEngine(seed: 11, mode: .arcade, world: .pumpkinRaid)
+    var halloween = SliceEngine(seed: 11, mode: .arcade, world: .pumpkinRaid)
     var boss = TossedItem(
       id: 11,
-      kind: .pumpkin,
+      kind: .target,
       position: Vector2(x: 0.5, y: 0.5),
       velocity: Vector2(x: 0, y: 0),
       hasRisen: true,
@@ -133,7 +133,7 @@ final class GameWorldThemeTests: XCTestCase {
     )
     XCTAssertEqual(halloween.items.count, 3)
 
-    var winter = FruitSliceEngine(seed: 12, mode: .arcade, world: .snowmanDodge)
+    var winter = SliceEngine(seed: 12, mode: .arcade, world: .snowmanDodge)
     winter.injectForTesting(items: [
       TossedItem(
         id: 20,
@@ -149,7 +149,7 @@ final class GameWorldThemeTests: XCTestCase {
   }
 
   func testKidModeNoFail() {
-    var engine = FruitSliceEngine(
+    var engine = SliceEngine(
       seed: 42,
       mode: .classic,
       world: .pumpkinRaid,
@@ -159,14 +159,14 @@ final class GameWorldThemeTests: XCTestCase {
     engine.injectForTesting(items: [
       TossedItem(
         id: 1,
-        kind: .pumpkin,
+        kind: .target,
         position: Vector2(x: 0.5, y: 1.25),
         velocity: Vector2(x: 0, y: 0.5),
         hasRisen: true
       ),
       TossedItem(
         id: 2,
-        kind: .pumpkin,
+        kind: .target,
         position: Vector2(x: 0.5, y: 0.5),
         velocity: Vector2(x: 0, y: 0),
         hasRisen: true

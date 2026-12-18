@@ -3,15 +3,15 @@
 
 import XCTest
 
-@testable import GameEngineLib
+@testable import SwiftCoreGames
 
-final class FruitSliceEngineTests: XCTestCase {
+final class SliceEngineTests: XCTestCase {
   func testClassicDropsThreePumpkinsTriggersGameOver() {
-    var engine = FruitSliceEngine(seed: 1, mode: .classic)
+    var engine = SliceEngine(seed: 1, mode: .classic)
     let drops = (0..<3).map { index in
       TossedItem(
         id: 100 + index,
-        kind: .pumpkin,
+        kind: .target,
         position: Vector2(x: 0.3 + Double(index) * 0.2, y: 1.25),
         velocity: Vector2(x: 0, y: 0.5),
         hasRisen: true
@@ -29,7 +29,7 @@ final class FruitSliceEngineTests: XCTestCase {
   }
 
   func testClassicBombEndsRunImmediatelyWhileArcadePenalizesScore() {
-    var classic = FruitSliceEngine(seed: 2, mode: .classic)
+    var classic = SliceEngine(seed: 2, mode: .classic)
     let bomb = TossedItem(
       id: 200,
       kind: .bomb,
@@ -47,10 +47,10 @@ final class FruitSliceEngineTests: XCTestCase {
       classicEvents.contains { if case .bombSliced(_, _, true) = $0 { true } else { false } }
     )
 
-    var arcade = FruitSliceEngine(seed: 2, mode: .arcade)
+    var arcade = SliceEngine(seed: 2, mode: .arcade)
     arcade.injectForTesting(items: [
-      TossedItem(id: 201, kind: .pumpkin, position: Vector2(x: 0.3, y: 0.5), velocity: .zero),
-      TossedItem(id: 202, kind: .pumpkin, position: Vector2(x: 0.4, y: 0.5), velocity: .zero),
+      TossedItem(id: 201, kind: .target, position: Vector2(x: 0.3, y: 0.5), velocity: .zero),
+      TossedItem(id: 202, kind: .target, position: Vector2(x: 0.4, y: 0.5), velocity: .zero),
       TossedItem(id: 203, kind: .bomb, position: Vector2(x: 0.7, y: 0.5), velocity: .zero),
     ])
     _ = arcade.slice(from: Vector2(x: 0.1, y: 0.5), to: Vector2(x: 0.9, y: 0.5))
@@ -59,7 +59,7 @@ final class FruitSliceEngineTests: XCTestCase {
   }
 
   func testZenRunsNinetySecondsWithNoBombsAndNoDrops() {
-    var zen = FruitSliceEngine(seed: 3, mode: .zen)
+    var zen = SliceEngine(seed: 3, mode: .zen)
     XCTAssertEqual(zen.remainingSeconds, 90.0)
     XCTAssertFalse(zen.mode.allowsBombs)
     for _ in 0..<1_805 {
@@ -72,11 +72,11 @@ final class FruitSliceEngineTests: XCTestCase {
   }
 
   func testMultiSliceAwardsComboAndPowersActivate() {
-    var engine = FruitSliceEngine(seed: 5, mode: .arcade, blade: .emberKatana, dojo: .crystalCrypt)
+    var engine = SliceEngine(seed: 5, mode: .arcade, blade: .emberKatana, dojo: .crystalCrypt)
     let items = [
-      TossedItem(id: 1, kind: .pumpkin, position: Vector2(x: 0.25, y: 0.5), velocity: .zero),
-      TossedItem(id: 2, kind: .pumpkin, position: Vector2(x: 0.40, y: 0.5), velocity: .zero),
-      TossedItem(id: 3, kind: .pumpkin, position: Vector2(x: 0.55, y: 0.5), velocity: .zero),
+      TossedItem(id: 1, kind: .target, position: Vector2(x: 0.25, y: 0.5), velocity: .zero),
+      TossedItem(id: 2, kind: .target, position: Vector2(x: 0.40, y: 0.5), velocity: .zero),
+      TossedItem(id: 3, kind: .target, position: Vector2(x: 0.55, y: 0.5), velocity: .zero),
       TossedItem(id: 4, kind: .power(.freeze), position: Vector2(x: 0.70, y: 0.5), velocity: .zero),
     ]
     engine.injectForTesting(items: items)
@@ -87,7 +87,7 @@ final class FruitSliceEngineTests: XCTestCase {
   }
 
   func testSpiritFanDeflectsBombAndDoubleScoreMultiplies() {
-    var engine = FruitSliceEngine(seed: 9, mode: .classic, blade: .spiritFan)
+    var engine = SliceEngine(seed: 9, mode: .classic, blade: .spiritFan)
     engine.injectForTesting(items: [
       TossedItem(id: 10, kind: .bomb, position: Vector2(x: 0.5, y: 0.5), velocity: .zero)
     ])
@@ -100,7 +100,7 @@ final class FruitSliceEngineTests: XCTestCase {
       deflectEvents.contains { if case .bombSliced(_, _, false) = $0 { true } else { false } }
     )
 
-    var doubled = FruitSliceEngine(seed: 11, mode: .arcade)
+    var doubled = SliceEngine(seed: 11, mode: .arcade)
     doubled.injectForTesting(items: [
       TossedItem(
         id: 11,
@@ -108,7 +108,7 @@ final class FruitSliceEngineTests: XCTestCase {
         position: Vector2(x: 0.3, y: 0.5),
         velocity: .zero
       ),
-      TossedItem(id: 12, kind: .pumpkin, position: Vector2(x: 0.6, y: 0.5), velocity: .zero),
+      TossedItem(id: 12, kind: .target, position: Vector2(x: 0.6, y: 0.5), velocity: .zero),
     ])
     _ = doubled.slice(from: Vector2(x: 0.1, y: 0.5), to: Vector2(x: 0.9, y: 0.5))
     XCTAssertTrue(doubled.powerState.isDoubleScore)
@@ -116,9 +116,9 @@ final class FruitSliceEngineTests: XCTestCase {
   }
 
   func testMissedSliceKeepsItemAndArcadeLaunchesBombsPowersAndCrits() {
-    var missEngine = FruitSliceEngine(seed: 13, mode: .arcade, blade: .emberKatana)
+    var missEngine = SliceEngine(seed: 13, mode: .arcade, blade: .emberKatana)
     missEngine.injectForTesting(items: [
-      TossedItem(id: 50, kind: .pumpkin, position: Vector2(x: 0.5, y: 0.1), velocity: .zero)
+      TossedItem(id: 50, kind: .target, position: Vector2(x: 0.5, y: 0.1), velocity: .zero)
     ])
     _ = missEngine.slice(from: Vector2(x: 0.1, y: 0.9), to: Vector2(x: 0.9, y: 0.9))
     XCTAssertEqual(missEngine.items.count, 1)
@@ -126,7 +126,7 @@ final class FruitSliceEngineTests: XCTestCase {
     let many = (0..<25).map { idx in
       TossedItem(
         id: 500 + idx,
-        kind: .pumpkin,
+        kind: .target,
         position: Vector2(x: 0.5, y: 0.5),
         velocity: .zero
       )
@@ -135,7 +135,7 @@ final class FruitSliceEngineTests: XCTestCase {
     let events = missEngine.slice(from: Vector2(x: 0.1, y: 0.5), to: Vector2(x: 0.9, y: 0.5))
     XCTAssertTrue(events.contains { if case .critical = $0 { true } else { false } })
 
-    var arcade = FruitSliceEngine(seed: 21, mode: .arcade)
+    var arcade = SliceEngine(seed: 21, mode: .arcade)
     var sawBomb = false
     var sawPower = false
     for _ in 0..<1_200 {
@@ -151,11 +151,11 @@ final class FruitSliceEngineTests: XCTestCase {
   }
 
   func testMultiAngleWavesAndBossPumpkin() {
-    var bossEngine = FruitSliceEngine(seed: 1, mode: .zen)
+    var bossEngine = SliceEngine(seed: 1, mode: .zen)
     bossEngine.injectForTesting(items: [
       TossedItem(
         id: 901,
-        kind: .pumpkin,
+        kind: .target,
         position: Vector2(x: 0.5, y: 0.5),
         velocity: .zero,
         radius: 0.088,
@@ -184,7 +184,7 @@ final class FruitSliceEngineTests: XCTestCase {
     bossEngine.injectForTesting(items: [
       TossedItem(
         id: 901,
-        kind: .pumpkin,
+        kind: .target,
         position: Vector2(x: 0.5, y: 0.5),
         velocity: .zero,
         radius: 0.088,
@@ -201,11 +201,11 @@ final class FruitSliceEngineTests: XCTestCase {
     XCTAssertEqual(bossEngine.score, 30)
 
     // Final boss shatter: use item with maxHitPoints > 1 by giving hitPoints: 2 with 4x0.05 steps.
-    var finalBoss = FruitSliceEngine(seed: 10, mode: .zen)
+    var finalBoss = SliceEngine(seed: 10, mode: .zen)
     finalBoss.injectForTesting(items: [
       TossedItem(
         id: 910,
-        kind: .pumpkin,
+        kind: .target,
         position: Vector2(x: 0.5, y: 0.5),
         velocity: Vector2(x: 0, y: -0.2),
         radius: 0.088,
@@ -219,7 +219,7 @@ final class FruitSliceEngineTests: XCTestCase {
     let hit3 = finalBoss.slice(from: Vector2(x: 0.3, y: 0.5), to: Vector2(x: 0.7, y: 0.5))
     XCTAssertTrue(
       hit3.contains {
-        if case .sliced(id: 910, kind: .pumpkin, position: _, angle: _, points: 50) = $0 {
+        if case .sliced(id: 910, kind: .target, position: _, angle: _, points: 50) = $0 {
           true
         } else {
           false
@@ -229,7 +229,7 @@ final class FruitSliceEngineTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(finalBoss.score, 65)
 
     // Double score boss hit & shatter.
-    var doubleBoss = FruitSliceEngine(seed: 2, mode: .arcade)
+    var doubleBoss = SliceEngine(seed: 2, mode: .arcade)
     doubleBoss.injectForTesting(items: [
       TossedItem(
         id: 902,
@@ -240,7 +240,7 @@ final class FruitSliceEngineTests: XCTestCase {
       ),
       TossedItem(
         id: 903,
-        kind: .pumpkin,
+        kind: .target,
         position: Vector2(x: 0.6, y: 0.5),
         velocity: Vector2(x: 0, y: -0.2),
         radius: 0.088,
@@ -255,11 +255,11 @@ final class FruitSliceEngineTests: XCTestCase {
     XCTAssertEqual(doubleBoss.score, 130)
 
     // Offscreen horizontal cleanup counts as a drop in classic mode.
-    var offscreen = FruitSliceEngine(seed: 3, mode: .classic)
+    var offscreen = SliceEngine(seed: 3, mode: .classic)
     offscreen.injectForTesting(items: [
       TossedItem(
         id: 904,
-        kind: .pumpkin,
+        kind: .target,
         position: Vector2(x: -0.14, y: 0.5),
         velocity: Vector2(x: -0.5, y: 0),
         hasRisen: true
@@ -269,7 +269,7 @@ final class FruitSliceEngineTests: XCTestCase {
     XCTAssertTrue(dropEvents.contains { if case .dropped = $0 { true } else { false } })
 
     // Run 35 seconds of Zen waves to exercise multi-angle origins and boss spawns.
-    var multi = FruitSliceEngine(seed: 99, mode: .zen)
+    var multi = SliceEngine(seed: 99, mode: .zen)
     var sawLeft = false
     var sawRight = false
     var sawTop = false
@@ -290,10 +290,10 @@ final class FruitSliceEngineTests: XCTestCase {
   }
 
   func testGhostHitTakesLivesInClassicAndPenalizesTimedMode() {
-    var classic = FruitSliceEngine(seed: 5, mode: .classic)
+    var classic = SliceEngine(seed: 5, mode: .classic)
     let center = Vector2(x: 0.5, y: 0.5)
     classic.injectForTesting(items: [
-      TossedItem(id: 1, kind: .pumpkin, position: center, velocity: .zero)
+      TossedItem(id: 1, kind: .target, position: center, velocity: .zero)
     ])
 
     let hit1 = classic.step(deltaTime: 0.016, ghostPosition: center)
@@ -303,7 +303,7 @@ final class FruitSliceEngineTests: XCTestCase {
 
     // Cooldown prevents losing multiple lives on the same tick window.
     classic.injectForTesting(items: [
-      TossedItem(id: 2, kind: .pumpkin, position: center, velocity: .zero)
+      TossedItem(id: 2, kind: .target, position: center, velocity: .zero)
     ])
     _ = classic.step(deltaTime: 0.016, ghostPosition: center)
     XCTAssertEqual(classic.lives, 2)
@@ -319,7 +319,7 @@ final class FruitSliceEngineTests: XCTestCase {
 
     for _ in 0..<25 { _ = classic.step(deltaTime: 0.05) }
     classic.injectForTesting(items: [
-      TossedItem(id: 11, kind: .pumpkin, position: center, velocity: .zero)
+      TossedItem(id: 11, kind: .target, position: center, velocity: .zero)
     ])
     let fatal = classic.step(deltaTime: 0.016, ghostPosition: center)
     XCTAssertEqual(classic.lives, 0)
@@ -332,21 +332,21 @@ final class FruitSliceEngineTests: XCTestCase {
     )
 
     // Timed mode deducts score when ghost is hit.
-    var arcade = FruitSliceEngine(seed: 6, mode: .arcade)
+    var arcade = SliceEngine(seed: 6, mode: .arcade)
     arcade.injectForTesting(items: [
-      TossedItem(id: 20, kind: .pumpkin, position: Vector2(x: 0.2, y: 0.5), velocity: .zero),
+      TossedItem(id: 20, kind: .target, position: Vector2(x: 0.2, y: 0.5), velocity: .zero),
       TossedItem(id: 21, kind: .bomb, position: center, velocity: .zero),
     ])
     _ = arcade.slice(from: Vector2(x: 0.1, y: 0.5), to: Vector2(x: 0.3, y: 0.5))
     let before = arcade.score
     _ = arcade.step(deltaTime: 0.016, ghostPosition: center)
-    XCTAssertEqual(arcade.score, max(0, before - FruitSliceEngine.bombPenalty))
+    XCTAssertEqual(arcade.score, max(0, before - SliceEngine.bombPenalty))
   }
 
   func testBombSpacingAcrossArcadeWaves() {
     var sawBomb = false
     for seed: UInt64 in 1...20 {
-      var engine = FruitSliceEngine(seed: seed, mode: .arcade)
+      var engine = SliceEngine(seed: seed, mode: .arcade)
       for _ in 0..<500 {
         _ = engine.step(deltaTime: 0.05)
         if engine.items.contains(where: { $0.kind == .bomb }) {
@@ -359,17 +359,17 @@ final class FruitSliceEngineTests: XCTestCase {
 
   func testWindowedComboBlitzParrySoulHarvestAndBossFinisher() {
     // 1. Sliding 0.18s combo window + Blitz escalation + cooldown reset.
-    var comboEngine = FruitSliceEngine(seed: 31, mode: .zen)
+    var comboEngine = SliceEngine(seed: 31, mode: .zen)
     comboEngine.injectForTesting(items: [
-      TossedItem(id: 1, kind: .pumpkin, position: Vector2(x: 0.2, y: 0.5), velocity: .zero),
-      TossedItem(id: 2, kind: .pumpkin, position: Vector2(x: 0.5, y: 0.5), velocity: .zero),
-      TossedItem(id: 3, kind: .pumpkin, position: Vector2(x: 0.8, y: 0.2), velocity: .zero),
+      TossedItem(id: 1, kind: .target, position: Vector2(x: 0.2, y: 0.5), velocity: .zero),
+      TossedItem(id: 2, kind: .target, position: Vector2(x: 0.5, y: 0.5), velocity: .zero),
+      TossedItem(id: 3, kind: .target, position: Vector2(x: 0.8, y: 0.2), velocity: .zero),
     ])
     let firstTwo = comboEngine.slice(from: Vector2(x: 0.1, y: 0.5), to: Vector2(x: 0.6, y: 0.5))
     XCTAssertFalse(firstTwo.contains { if case .combo = $0 { true } else { false } })
     _ = comboEngine.step(deltaTime: 0.05)
     _ = comboEngine.slice(from: Vector2(x: 0.7, y: 0.2), to: Vector2(x: 0.9, y: 0.2))
-    var windowEvents: [FruitNinjaEvent] = []
+    var windowEvents: [SliceEvent] = []
     for _ in 0..<5 {
       windowEvents.append(contentsOf: comboEngine.step(deltaTime: 0.05))
     }
@@ -382,9 +382,9 @@ final class FruitSliceEngineTests: XCTestCase {
 
     // Second 3x combo within 4.0s triggers Blitz level 2.
     comboEngine.injectForTesting(items: [
-      TossedItem(id: 4, kind: .pumpkin, position: Vector2(x: 0.2, y: 0.5), velocity: .zero),
-      TossedItem(id: 5, kind: .pumpkin, position: Vector2(x: 0.5, y: 0.5), velocity: .zero),
-      TossedItem(id: 6, kind: .pumpkin, position: Vector2(x: 0.8, y: 0.5), velocity: .zero),
+      TossedItem(id: 4, kind: .target, position: Vector2(x: 0.2, y: 0.5), velocity: .zero),
+      TossedItem(id: 5, kind: .target, position: Vector2(x: 0.5, y: 0.5), velocity: .zero),
+      TossedItem(id: 6, kind: .target, position: Vector2(x: 0.8, y: 0.5), velocity: .zero),
     ])
     let blitzEvents = comboEngine.slice(from: Vector2(x: 0.1, y: 0.5), to: Vector2(x: 0.9, y: 0.5))
     XCTAssertTrue(
@@ -396,7 +396,7 @@ final class FruitSliceEngineTests: XCTestCase {
     XCTAssertEqual(comboEngine.blitzLevel, 0)
 
     // 2. Ectoplasm Bomb Parry on fresh flick in Classic mode.
-    var parryEngine = FruitSliceEngine(seed: 32, mode: .classic)
+    var parryEngine = SliceEngine(seed: 32, mode: .classic)
     parryEngine.injectForTesting(items: [
       TossedItem(id: 10, kind: .bomb, position: Vector2(x: 0.5, y: 0.5), velocity: .zero)
     ])
@@ -414,10 +414,10 @@ final class FruitSliceEngineTests: XCTestCase {
     )
 
     // 3. Soul Harvest Fever gauge fills across 10 slices and doubles points.
-    var soulEngine = FruitSliceEngine(seed: 33, mode: .zen)
+    var soulEngine = SliceEngine(seed: 33, mode: .zen)
     for i in 1...10 {
       soulEngine.injectForTesting(items: [
-        TossedItem(id: 100 + i, kind: .pumpkin, position: Vector2(x: 0.5, y: 0.5), velocity: .zero)
+        TossedItem(id: 100 + i, kind: .target, position: Vector2(x: 0.5, y: 0.5), velocity: .zero)
       ])
       let evs = soulEngine.slice(from: Vector2(x: 0.4, y: 0.5), to: Vector2(x: 0.6, y: 0.5))
       if i == 10 {
@@ -428,12 +428,12 @@ final class FruitSliceEngineTests: XCTestCase {
     }
     XCTAssertGreaterThan(soulEngine.soulFeverRemaining, 3.5)
     soulEngine.injectForTesting(items: [
-      TossedItem(id: 199, kind: .pumpkin, position: Vector2(x: 0.5, y: 0.5), velocity: .zero)
+      TossedItem(id: 199, kind: .target, position: Vector2(x: 0.5, y: 0.5), velocity: .zero)
     ])
     let feverSlice = soulEngine.slice(from: Vector2(x: 0.4, y: 0.5), to: Vector2(x: 0.6, y: 0.5))
     XCTAssertTrue(
       feverSlice.contains {
-        if case .sliced(id: 199, kind: .pumpkin, position: _, angle: _, points: 20) = $0 {
+        if case .sliced(id: 199, kind: .target, position: _, angle: _, points: 20) = $0 {
           true
         } else {
           false
@@ -444,11 +444,11 @@ final class FruitSliceEngineTests: XCTestCase {
     XCTAssertEqual(soulEngine.soulFeverRemaining, 0)
 
     // 4. Boss Finisher slow-mo when hitPoints drops to 1.
-    var bossEngine = FruitSliceEngine(seed: 34, mode: .zen)
+    var bossEngine = SliceEngine(seed: 34, mode: .zen)
     bossEngine.injectForTesting(items: [
       TossedItem(
         id: 200,
-        kind: .pumpkin,
+        kind: .target,
         position: Vector2(x: 0.5, y: 0.5),
         velocity: .zero,
         radius: 0.088,

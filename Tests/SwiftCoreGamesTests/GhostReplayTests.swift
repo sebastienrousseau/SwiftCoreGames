@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import GameEngineLib
+@testable import SwiftCoreGames
 
 final class GhostReplayTests: XCTestCase {
   func testGhostReplayMatchesReplayVerifierDigest() throws {

@@ -1,3 +1,5 @@
+import SwiftCore
+
 public enum PumpkinArchetype: Int, CaseIterable, Codable, Sendable {
   case standard, swift, drifting, heavy
 }
@@ -28,12 +30,12 @@ public struct SpawnPlan: Equatable, Codable, Sendable {
 
 /// Produces fair, unpredictable spawns without repeating the same screen lane.
 public struct SpawnDirector: Sendable {
-  private var random: SeededRandomNumberGenerator
+  private var random: SwiftCore.SeededRandomNumberGenerator
   private var previousLane: Int?
   private var laneBag: [Int] = []
   private let laneCount = 7
 
-  public init(seed: UInt64) { random = SeededRandomNumberGenerator(seed: seed) }
+  public init(seed: UInt64) { random = SwiftCore.SeededRandomNumberGenerator(seed: seed) }
 
   public mutating func nextPlan(elapsedTime: Double, score: Int) -> SpawnPlan {
     let progress = min(1, max(elapsedTime / 150, Double(score) / 25_000))

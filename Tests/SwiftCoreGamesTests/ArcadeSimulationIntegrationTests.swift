@@ -1,6 +1,6 @@
 import XCTest
 
-@testable import GameEngineLib
+@testable import SwiftCoreGames
 
 final class ArcadeSimulationIntegrationTests: XCTestCase {
   func testFreezeSlowsPumpkinsAndPausesModeTimer() throws {

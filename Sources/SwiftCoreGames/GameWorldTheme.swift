@@ -58,7 +58,7 @@ public struct DailyChallengeSpec: Equatable, Sendable {
   public let dayIndex: Int
   public let seed: UInt64
   public let world: GameWorldTheme
-  public let mode: FruitNinjaMode
+  public let mode: ArcadeMode
   public let targetScore: Int
 
   public var summary: String {
@@ -69,7 +69,7 @@ public struct DailyChallengeSpec: Equatable, Sendable {
     let safeDay = max(0, dayIndex)
     let seed = UInt64(safeDay) &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
     let worlds = GameWorldTheme.allCases
-    let modes = FruitNinjaMode.allCases
+    let modes = ArcadeMode.allCases
     let world = worlds[safeDay % worlds.count]
     let mode = modes[(safeDay / worlds.count) % modes.count]
     let targetScore = mode == .classic ? 180 + (safeDay % 5) * 30 : 320 + (safeDay % 5) * 40

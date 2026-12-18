@@ -5,7 +5,7 @@ swift test --enable-code-coverage
 
 BIN_PATH="$(swift build --show-bin-path)"
 PROFILE="$BIN_PATH/codecov/default.profdata"
-TEST_BINARY="$BIN_PATH/GameEngineLibPackageTests.xctest/Contents/MacOS/GameEngineLibPackageTests"
+TEST_BINARY="$BIN_PATH/SwiftCoreGamesPackageTests.xctest/Contents/MacOS/SwiftCoreGamesPackageTests"
 
 REPORT="$(
   xcrun llvm-cov report "$TEST_BINARY" \

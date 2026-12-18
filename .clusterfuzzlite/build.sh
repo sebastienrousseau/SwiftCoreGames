@@ -8,8 +8,8 @@ swiftc -O -emit-module -emit-library -static \
   -emit-module-path "$SRC/swiftcore-build/SwiftCore.swiftmodule" \
   -o "$SRC/swiftcore-build/libSwiftCore.a"
 
-cd "$SRC/GameEngineLib"
+cd "$SRC/SwiftCoreGames"
 swiftc -O -parse-as-library -sanitize=fuzzer,address -static-stdlib \
   -I "$SRC/swiftcore-build" -L "$SRC/swiftcore-build" -lSwiftCore \
-  Sources/GameEngineLib/*.swift .clusterfuzzlite/fuzz_target.swift \
+  Sources/SwiftCoreGames/*.swift .clusterfuzzlite/fuzz_target.swift \
   -o "$OUT/fuzz_target"

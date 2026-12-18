@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import XCTest
-@testable import GameEngineLib
+@testable import SwiftCoreGames
 
 final class BugFixCoverageTests: XCTestCase {
   func testComboTrackerCapsBonusAtTenAndResetsOnBreak() {

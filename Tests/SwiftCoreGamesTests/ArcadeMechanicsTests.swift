@@ -4,7 +4,7 @@
 import SwiftCore
 import XCTest
 
-@testable import GameEngineLib
+@testable import SwiftCoreGames
 
 final class ArcadeMechanicsTests: XCTestCase {
   func testSpecialPowersActivateAdvanceAndApplyBladePerks() {
@@ -66,9 +66,9 @@ final class ArcadeMechanicsTests: XCTestCase {
       (doubled.basePoints + doubled.comboBonus + doubled.criticalBonus) * 2
     )
 
-    // Cover all DojoTheme and BladeStyle cases cleanly
-    XCTAssertEqual(DojoTheme.graveyardMoon.swipeComboBonusPerExtra, 10)
-    XCTAssertEqual(DojoTheme.autumnLantern.swipeComboBonusPerExtra, 12)
+    // Cover all StageTheme and BladeStyle cases cleanly
+    XCTAssertEqual(StageTheme.graveyardMoon.swipeComboBonusPerExtra, 10)
+    XCTAssertEqual(StageTheme.autumnLantern.swipeComboBonusPerExtra, 12)
     XCTAssertEqual(BladeStyle.classic.criticalHitProbability, 0.10, accuracy: 1e-6)
     XCTAssertEqual(BladeStyle.classic.freezeDurationMultiplier, 1.0, accuracy: 1e-6)
     XCTAssertEqual(SpecialPowerKind.freeze.baseDuration, 5.0, accuracy: 1e-6)

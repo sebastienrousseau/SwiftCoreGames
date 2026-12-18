@@ -1,3 +1,5 @@
+import SwiftCore
+
 public enum WavePattern: String, CaseIterable, Codable, Sendable {
   case stagger
   case sweep
@@ -37,12 +39,12 @@ public struct WavePlan: Equatable, Codable, Sendable {
 public struct WaveComposer: Sendable {
   public static let laneCount = 7
 
-  private var random: SeededRandomNumberGenerator
+  private var random: SwiftCore.SeededRandomNumberGenerator
   private var patternBag: [WavePattern] = []
   private var previousPattern: WavePattern?
 
   public init(seed: UInt64) {
-    random = SeededRandomNumberGenerator(seed: seed ^ 0x5741_5645_434F_4D50)
+    random = SwiftCore.SeededRandomNumberGenerator(seed: seed ^ 0x5741_5645_434F_4D50)
   }
 
   public mutating func nextWave(progress rawProgress: Double) -> WavePlan {

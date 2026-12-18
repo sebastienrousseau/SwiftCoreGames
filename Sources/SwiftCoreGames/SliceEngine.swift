@@ -5,7 +5,7 @@ import Foundation
 import SwiftCore
 
 /// Authentic Fruit Ninja-style game modes.
-public enum FruitNinjaMode: String, CaseIterable, Codable, Sendable {
+public enum ArcadeMode: String, CaseIterable, Codable, Sendable {
   /// 3 lives (dropped fruit deducts a life) and bombs end the run immediately.
   case classic
   /// 90-second flow mode with no bombs and no drop penalties.
@@ -36,7 +36,7 @@ public enum FruitNinjaMode: String, CaseIterable, Codable, Sendable {
 
 /// Kind of object tossed into the arena.
 public enum TossedItemKind: Equatable, Codable, Sendable {
-  case pumpkin
+  case target
   case bomb
   case power(SpecialPowerKind)
 }
@@ -95,8 +95,8 @@ public struct TossedItem: Identifiable, Equatable, Codable, Sendable {
   }
 }
 
-/// Typed events emitted by `FruitSliceEngine` so renderers can drive exact juice.
-public enum FruitNinjaEvent: Equatable, Codable, Sendable {
+/// Typed events emitted by `SliceEngine` so renderers can drive exact juice.
+public enum SliceEvent: Equatable, Codable, Sendable {
   case sliced(id: Int, kind: TossedItemKind, position: Vector2, angle: Double, points: Int)
   case bossHit(id: Int, remainingHitPoints: Int, position: Vector2)
   case combo(count: Int, bonus: Int, position: Vector2)
@@ -113,10 +113,10 @@ public enum FruitNinjaEvent: Equatable, Codable, Sendable {
   case pondBounce(id: Int, position: Vector2)
   case bossSplit(count: Int, position: Vector2)
   case waveLaunched(count: Int)
-  case gameOver(score: Int, reason: FruitNinjaEndReason)
+  case gameOver(score: Int, reason: RunEndReason)
 }
 
-public enum FruitNinjaEndReason: String, Equatable, Codable, Sendable {
+public enum RunEndReason: String, Equatable, Codable, Sendable {
   case threeDrops
   case bomb
   case ghostHit
@@ -125,12 +125,12 @@ public enum FruitNinjaEndReason: String, Equatable, Codable, Sendable {
 
 /// Pure, deterministic Fruit Ninja-style slicing simulation with parabolic toss physics,
 /// instant unlimited blade slicing (zero stamina lockout), and ghost hazard collisions.
-public struct FruitSliceEngine: Sendable {
+public struct SliceEngine: Sendable {
   public static let gravity = 1.35
   public static let bombPenalty = 10
   public static let baseSlicePoints = 10
 
-  public let mode: FruitNinjaMode
+  public let mode: ArcadeMode
   public let world: GameWorldTheme
   public private(set) var score = 0
   public private(set) var lives: Int
@@ -149,7 +149,7 @@ public struct FruitSliceEngine: Sendable {
   public private(set) var soulFeverRemaining = 0.0
   public private(set) var bossFinisherRemaining = 0.0
   public private(set) var isGameOver = false
-  public private(set) var endReason: FruitNinjaEndReason?
+  public private(set) var endReason: RunEndReason?
   public let kidMode: Bool
 
   private var rng: SwiftCore.SeededRandomNumberGenerator
@@ -163,9 +163,9 @@ public struct FruitSliceEngine: Sendable {
 
   public init(
     seed: UInt64,
-    mode: FruitNinjaMode = .classic,
+    mode: ArcadeMode = .classic,
     blade: BladeStyle = .classic,
-    dojo: DojoTheme = .graveyardMoon,
+    dojo: StageTheme = .graveyardMoon,
     world: GameWorldTheme = .pumpkinRaid,
     kidMode: Bool = false
   ) {
@@ -183,10 +183,10 @@ public struct FruitSliceEngine: Sendable {
   public mutating func step(
     deltaTime rawDelta: Double,
     ghostPosition: Vector2? = nil
-  ) -> [FruitNinjaEvent] {
+  ) -> [SliceEvent] {
     guard !isGameOver, rawDelta > 0, rawDelta.isFinite else { return [] }
     let dt = min(0.05, rawDelta)
-    var events: [FruitNinjaEvent] = []
+    var events: [SliceEvent] = []
 
     elapsedSeconds += dt
     if ghostHitCooldown > 0 {
@@ -260,7 +260,7 @@ public struct FruitSliceEngine: Sendable {
       }
 
       if world == .uglyDuckling,
-        item.kind == .pumpkin,
+        item.kind == .target,
         item.hasRisen,
         !item.hasBounced,
         item.velocity.y > 0,
@@ -275,7 +275,7 @@ public struct FruitSliceEngine: Sendable {
       let offHorizontal = item.position.x < -0.15 || item.position.x > 1.15
       let offBottom = item.hasRisen && item.position.y - item.radius > 1.12
       if offHorizontal || offBottom {
-        if !kidMode, mode == .classic, case .pumpkin = item.kind {
+        if !kidMode, mode == .classic, case .target = item.kind {
           drops += 1
           lives = max(0, lives - 1)
           events.append(.dropped(id: item.id, remainingLives: lives))
@@ -287,7 +287,7 @@ public struct FruitSliceEngine: Sendable {
       }
 
       if let ghostPos = ghostPosition, ghostHitCooldown <= 0,
-        item.kind == .pumpkin || item.kind == .bomb
+        item.kind == .target || item.kind == .bomb
       {
         let gx = item.position.x - ghostPos.x
         let gy = item.position.y - ghostPos.y
@@ -333,7 +333,7 @@ public struct FruitSliceEngine: Sendable {
     to: Vector2,
     isFreshFlick: Bool = false,
     aspectRatio: Double = 1.0
-  ) -> [FruitNinjaEvent] {
+  ) -> [SliceEvent] {
     guard !isGameOver else { return [] }
     let safeAspect = max(0.5, aspectRatio)
     let dx = to.x - from.x
@@ -344,7 +344,7 @@ public struct FruitSliceEngine: Sendable {
     let cutAngle = atan2(dy, dx)
     let tolerance = 0.022
     var remaining: [TossedItem] = []
-    var events: [FruitNinjaEvent] = []
+    var events: [SliceEvent] = []
     var slicedPumpkins: [TossedItem] = []
 
     for item in items {
@@ -363,7 +363,7 @@ public struct FruitSliceEngine: Sendable {
       }
 
       switch item.kind {
-      case .pumpkin:
+      case .target:
         if item.hitCooldown > 0 {
           remaining.append(item)
           continue
@@ -414,7 +414,7 @@ public struct FruitSliceEngine: Sendable {
             remaining.append(
               TossedItem(
                 id: miniID,
-                kind: .pumpkin,
+                kind: .target,
                 variant: idx % 3,
                 position: item.position,
                 velocity: Vector2(x: vel.0, y: vel.1),
@@ -490,7 +490,7 @@ public struct FruitSliceEngine: Sendable {
   private mutating func awardCombo(
     count: Int,
     anchor: Vector2,
-    events: inout [FruitNinjaEvent]
+    events: inout [SliceEvent]
   ) {
     let rawBonus = count * powerState.dojo.swipeComboBonusPerExtra
     let doubleActive = powerState.isDoubleScore || soulFeverRemaining > 0
@@ -508,7 +508,7 @@ public struct FruitSliceEngine: Sendable {
   }
 
   /// Launches a multi-angle wave of pumpkins (plus occasional boss, bombs, or power-ups).
-  private mutating func launchWave(events: inout [FruitNinjaEvent]) {
+  private mutating func launchWave(events: inout [SliceEvent]) {
     let isFrenzy = powerState.isFrenzy
     let baseCount = isFrenzy ? 4 : (1 + rng.nextInt(in: 0...min(4, 1 + Int(elapsedSeconds / 15))))
     let pattern = rng.nextInt(in: 0...3)
@@ -526,12 +526,12 @@ public struct FruitSliceEngine: Sendable {
       default:
         origin = .bottom
       }
-      items.append(makeItem(kind: .pumpkin, origin: origin))
+      items.append(makeItem(kind: .target, origin: origin))
       launched += 1
     }
 
     if !isFrenzy, elapsedSeconds >= 10.0, rng.nextBool(probability: 0.18) {
-      items.append(makeItem(kind: .pumpkin, origin: .bottom, isBoss: true))
+      items.append(makeItem(kind: .target, origin: .bottom, isBoss: true))
       launched += 1
     }
 
@@ -542,7 +542,7 @@ public struct FruitSliceEngine: Sendable {
         origin: origins[rng.nextInt(in: 0...(origins.count - 1))]
       )
       let nearPumpkin = items.contains { item in
-        item.kind == .pumpkin
+        item.kind == .target
           && abs(item.position.x - bomb.position.x) < 0.14
           && abs(item.position.y - bomb.position.y) < 0.18
       }
@@ -628,7 +628,7 @@ public struct FruitSliceEngine: Sendable {
     )
   }
 
-  private mutating func finish(reason: FruitNinjaEndReason, events: inout [FruitNinjaEvent]) {
+  private mutating func finish(reason: RunEndReason, events: inout [SliceEvent]) {
     guard !isGameOver else { return }
     isGameOver = true
     endReason = reason

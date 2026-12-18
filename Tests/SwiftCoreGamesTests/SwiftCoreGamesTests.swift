@@ -1,9 +1,9 @@
 import Foundation
 import XCTest
 
-@testable import GameEngineLib
+@testable import SwiftCoreGames
 
-final class GameEngineLibTests: XCTestCase {
+final class SwiftCoreGamesTests: XCTestCase {
   func testSeededSpawnsAreReproducibleAndSafe() {
     var first = SpawnDirector(seed: 0xCAFE_BABE)
     var second = SpawnDirector(seed: 0xCAFE_BABE)

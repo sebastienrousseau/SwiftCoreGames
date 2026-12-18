@@ -27,7 +27,7 @@ public struct GameSimulation: Sendable {
     mode: GameMode = .classicRaid,
     configuration: SimulationConfiguration = .standard,
     blade: BladeStyle = .classic,
-    dojo: DojoTheme = .graveyardMoon
+    dojo: StageTheme = .graveyardMoon
   ) {
     self.configuration = configuration
     arcadePower = ArcadePowerState(blade: blade, dojo: dojo)

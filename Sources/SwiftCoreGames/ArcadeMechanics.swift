@@ -47,7 +47,7 @@ public enum BladeStyle: String, CaseIterable, Codable, Sendable {
 }
 
 /// Unlockable dojo environments that pair with blades for visual and bonus synergy.
-public enum DojoTheme: String, CaseIterable, Codable, Sendable {
+public enum StageTheme: String, CaseIterable, Codable, Sendable {
   case graveyardMoon
   case autumnLantern
   case crystalCrypt
@@ -78,13 +78,13 @@ public struct SwipeScoreBreakdown: Equatable, Codable, Sendable {
 /// Tracks active special power timers, blade/dojo perks, and cursed-pumpkin deflections.
 public struct ArcadePowerState: Equatable, Codable, Sendable {
   public let blade: BladeStyle
-  public let dojo: DojoTheme
+  public let dojo: StageTheme
   public private(set) var freezeRemaining: Double = 0
   public private(set) var frenzyRemaining: Double = 0
   public private(set) var doubleScoreRemaining: Double = 0
   public private(set) var cursedDeflectionsRemaining: Int
 
-  public init(blade: BladeStyle = .classic, dojo: DojoTheme = .graveyardMoon) {
+  public init(blade: BladeStyle = .classic, dojo: StageTheme = .graveyardMoon) {
     self.blade = blade
     self.dojo = dojo
     self.cursedDeflectionsRemaining = blade.initialCursedDeflections

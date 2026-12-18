@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 import XCTest
-@testable import GameEngineLib
+@testable import SwiftCoreGames
 
 /// Deterministic stress/fuzz tests for `SpawnDirector` invariants.
 final class FuzzSpawnDirectorTests: XCTestCase {
