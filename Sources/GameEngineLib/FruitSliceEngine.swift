@@ -111,6 +111,7 @@ public enum FruitNinjaEvent: Equatable, Codable, Sendable {
   case bossFinisherReady(id: Int, position: Vector2)
   case closeCall(id: Int, bonus: Int, position: Vector2)
   case pondBounce(id: Int, position: Vector2)
+  case bossSplit(count: Int, position: Vector2)
   case waveLaunched(count: Int)
   case gameOver(score: Int, reason: FruitNinjaEndReason)
 }
@@ -157,6 +158,7 @@ public struct FruitSliceEngine: Sendable {
   private var comboWindowRemaining = 0.0
   private var comboAnchor = Vector2(x: 0.5, y: 0.5)
   private var grazedBombIDs: Set<Int> = []
+  private var lastGhostPos: Vector2?
 
   public init(
     seed: UInt64,
@@ -225,11 +227,28 @@ public struct FruitSliceEngine: Sendable {
     survivors.reserveCapacity(items.count)
 
     let worldGravityScale = world == .snowmanDodge ? 1.06 : 1.0
+    var frostActive = false
+    if world == .snowmanDodge, let ghostPos = ghostPosition {
+      if let prev = lastGhostPos {
+        let gdx = ghostPos.x - prev.x
+        let gdy = ghostPos.y - prev.y
+        frostActive = (gdx * gdx + gdy * gdy) >= 0.000_225
+      }
+      lastGhostPos = ghostPos
+    }
     for var item in items {
-      item.position.x += item.velocity.x * scaledDT
-      item.position.y += item.velocity.y * scaledDT
-      item.velocity.y += Self.gravity * worldGravityScale * scaledDT
-      item.rotation += item.angularVelocity * scaledDT
+      var itemDT = scaledDT
+      if frostActive, item.kind == .bomb, let ghostPos = ghostPosition {
+        let fdx = item.position.x - ghostPos.x
+        let fdy = item.position.y - ghostPos.y
+        if fdx * fdx + fdy * fdy <= 0.032_4 {
+          itemDT *= 0.55
+        }
+      }
+      item.position.x += item.velocity.x * itemDT
+      item.position.y += item.velocity.y * itemDT
+      item.velocity.y += Self.gravity * worldGravityScale * itemDT
+      item.rotation += item.angularVelocity * itemDT
       if item.hitCooldown > 0 {
         item.hitCooldown = max(0, item.hitCooldown - dt)
       }
@@ -382,6 +401,28 @@ public struct FruitSliceEngine: Sendable {
             points: base
           )
         )
+        if item.maxHitPoints > 1, world == .pumpkinRaid {
+          let spreads: [(Double, Double)] = [(-0.28, -0.68), (0.0, -0.78), (0.28, -0.68)]
+          for (idx, vel) in spreads.enumerated() {
+            let miniID = nextID
+            nextID += 1
+            remaining.append(
+              TossedItem(
+                id: miniID,
+                kind: .pumpkin,
+                variant: idx % 3,
+                position: item.position,
+                velocity: Vector2(x: vel.0, y: vel.1),
+                angularVelocity: Double(idx - 1) * 4.5,
+                radius: 0.038,
+                hasRisen: true,
+                hitPoints: 1,
+                hitCooldown: 0.16
+              )
+            )
+          }
+          events.append(.bossSplit(count: 3, position: item.position))
+        }
         if soulFeverRemaining <= 0 {
           soulCharge = min(1.0, soulCharge + 0.10)
           if soulCharge >= 0.999 {

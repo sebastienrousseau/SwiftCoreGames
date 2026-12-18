@@ -102,4 +102,49 @@ final class GameWorldThemeTests: XCTestCase {
     XCTAssertEqual(snowEngine.closeCallCount, 1)
     _ = snowEngine.step(deltaTime: 0.02)
   }
+
+  func testBossSplitAndFrostTrailSlow() {
+    var halloween = FruitSliceEngine(seed: 11, mode: .arcade, world: .pumpkinRaid)
+    var boss = TossedItem(
+      id: 11,
+      kind: .pumpkin,
+      position: Vector2(x: 0.5, y: 0.5),
+      velocity: Vector2(x: 0, y: 0),
+      hasRisen: true,
+      hitPoints: 2
+    )
+    halloween.injectForTesting(items: [boss])
+    _ = halloween.slice(from: Vector2(x: 0.3, y: 0.5), to: Vector2(x: 0.7, y: 0.5))
+    for _ in 0..<4 {
+      _ = halloween.step(deltaTime: 0.05)
+    }
+    boss = halloween.items[0]
+    let finishEvents = halloween.slice(
+      from: Vector2(x: 0.3, y: boss.position.y),
+      to: Vector2(x: 0.7, y: boss.position.y)
+    )
+    XCTAssertTrue(
+      finishEvents.contains {
+        if case .bossSplit(count: 3, _) = $0 {
+          return true
+        }
+        return false
+      }
+    )
+    XCTAssertEqual(halloween.items.count, 3)
+
+    var winter = FruitSliceEngine(seed: 12, mode: .arcade, world: .snowmanDodge)
+    winter.injectForTesting(items: [
+      TossedItem(
+        id: 20,
+        kind: .bomb,
+        position: Vector2(x: 0.5, y: 0.62),
+        velocity: Vector2(x: 0, y: -1.0),
+        hasRisen: true
+      )
+    ])
+    _ = winter.step(deltaTime: 0.016, ghostPosition: Vector2(x: 0.45, y: 0.5))
+    _ = winter.step(deltaTime: 0.016, ghostPosition: Vector2(x: 0.50, y: 0.5))
+    XCTAssertEqual(winter.items.count, 1)
+  }
 }
