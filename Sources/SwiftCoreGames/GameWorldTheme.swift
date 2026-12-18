@@ -6,12 +6,14 @@ public enum GameWorldTheme: Int, CaseIterable, Codable, Sendable {
   case pumpkinRaid = 0
   case snowmanDodge = 1
   case uglyDuckling = 2
+  case tuxArctic = 3
 
   /// Clamps an arbitrary persisted integer into a valid `GameWorldTheme`.
   public static func clamped(_ rawValue: Int) -> GameWorldTheme {
-    switch min(2, max(0, rawValue)) {
+    switch min(3, max(0, rawValue)) {
     case 1: .snowmanDodge
     case 2: .uglyDuckling
+    case 3: .tuxArctic
     default: .pumpkinRaid
     }
   }
@@ -22,6 +24,7 @@ public enum GameWorldTheme: Int, CaseIterable, Codable, Sendable {
     case .pumpkinRaid: "PUMPKIN RAID"
     case .snowmanDodge: "SNOWMAN DODGE"
     case .uglyDuckling: "UGLY DUCKLING"
+    case .tuxArctic: "TUX ARCTIC"
     }
   }
 
@@ -31,7 +34,13 @@ public enum GameWorldTheme: Int, CaseIterable, Codable, Sendable {
     case .pumpkinRaid: "HALLOWEEN"
     case .snowmanDodge: "WINTER"
     case .uglyDuckling: "SPRING"
+    case .tuxArctic: "ARCTIC"
     }
+  }
+
+  /// Whether this world is unlocked for free by default to showcase Twoofy.
+  public var isFreeByDefault: Bool {
+    self == .tuxArctic
   }
 
   /// Returns the next world theme in cycle order.

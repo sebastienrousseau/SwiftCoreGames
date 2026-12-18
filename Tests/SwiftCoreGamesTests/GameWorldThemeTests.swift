@@ -9,10 +9,13 @@ final class GameWorldThemeTests: XCTestCase {
   func testClampingAndCycling() {
     XCTAssertEqual(GameWorldTheme.clamped(-3), .pumpkinRaid)
     XCTAssertEqual(GameWorldTheme.clamped(1), .snowmanDodge)
-    XCTAssertEqual(GameWorldTheme.clamped(99), .uglyDuckling)
+    XCTAssertEqual(GameWorldTheme.clamped(99), .tuxArctic)
     XCTAssertEqual(GameWorldTheme.pumpkinRaid.next(), .snowmanDodge)
     XCTAssertEqual(GameWorldTheme.snowmanDodge.next(), .uglyDuckling)
-    XCTAssertEqual(GameWorldTheme.uglyDuckling.next(), .pumpkinRaid)
+    XCTAssertEqual(GameWorldTheme.uglyDuckling.next(), .tuxArctic)
+    XCTAssertEqual(GameWorldTheme.tuxArctic.next(), .pumpkinRaid)
+    XCTAssertTrue(GameWorldTheme.tuxArctic.isFreeByDefault)
+    XCTAssertFalse(GameWorldTheme.pumpkinRaid.isFreeByDefault)
   }
 
   func testDisplayNamesAndSeasons() {
@@ -44,7 +47,7 @@ final class GameWorldThemeTests: XCTestCase {
     XCTAssertTrue(day0.summary.contains("DAILY CHALLENGE:"))
     XCTAssertTrue(day3.summary.contains("ZEN"))
 
-    XCTAssertEqual(Set(GameWorldTheme.allCases).count, 3)
+    XCTAssertEqual(Set(GameWorldTheme.allCases).count, 4)
     let data = try? JSONEncoder().encode(GameWorldTheme.allCases)
     XCTAssertNotNil(data)
     let decoded = data.flatMap { try? JSONDecoder().decode([GameWorldTheme].self, from: $0) }
