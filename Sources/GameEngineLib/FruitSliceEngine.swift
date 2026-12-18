@@ -60,6 +60,7 @@ public struct TossedItem: Identifiable, Equatable, Codable, Sendable {
   public let angularVelocity: Double
   public let radius: Double
   public var hasRisen: Bool
+  public var hasBounced: Bool
   public var hitPoints: Int
   public let maxHitPoints: Int
   public var hitCooldown: Double
@@ -74,6 +75,7 @@ public struct TossedItem: Identifiable, Equatable, Codable, Sendable {
     angularVelocity: Double = 0,
     radius: Double = 0.055,
     hasRisen: Bool = false,
+    hasBounced: Bool = false,
     hitPoints: Int = 1,
     hitCooldown: Double = 0
   ) {
@@ -86,6 +88,7 @@ public struct TossedItem: Identifiable, Equatable, Codable, Sendable {
     self.angularVelocity = angularVelocity
     self.radius = radius
     self.hasRisen = hasRisen
+    self.hasBounced = hasBounced
     self.hitPoints = hitPoints
     self.maxHitPoints = hitPoints
     self.hitCooldown = hitCooldown
@@ -106,6 +109,8 @@ public enum FruitNinjaEvent: Equatable, Codable, Sendable {
   case blitz(level: Int, bonus: Int, position: Vector2)
   case soulHarvestActivated(position: Vector2)
   case bossFinisherReady(id: Int, position: Vector2)
+  case closeCall(id: Int, bonus: Int, position: Vector2)
+  case pondBounce(id: Int, position: Vector2)
   case waveLaunched(count: Int)
   case gameOver(score: Int, reason: FruitNinjaEndReason)
 }
@@ -125,11 +130,13 @@ public struct FruitSliceEngine: Sendable {
   public static let baseSlicePoints = 10
 
   public let mode: FruitNinjaMode
+  public let world: GameWorldTheme
   public private(set) var score = 0
   public private(set) var lives: Int
   public private(set) var drops = 0
   public private(set) var slicedCount = 0
   public private(set) var bestCombo = 0
+  public private(set) var closeCallCount = 0
   public private(set) var remainingSeconds: Double?
   public private(set) var elapsedSeconds = 0.0
   public private(set) var ghostHitCooldown = 0.0
@@ -149,14 +156,17 @@ public struct FruitSliceEngine: Sendable {
   private var activeComboCount = 0
   private var comboWindowRemaining = 0.0
   private var comboAnchor = Vector2(x: 0.5, y: 0.5)
+  private var grazedBombIDs: Set<Int> = []
 
   public init(
     seed: UInt64,
     mode: FruitNinjaMode = .classic,
     blade: BladeStyle = .classic,
-    dojo: DojoTheme = .graveyardMoon
+    dojo: DojoTheme = .graveyardMoon,
+    world: GameWorldTheme = .pumpkinRaid
   ) {
     self.mode = mode
+    self.world = world
     self.lives = mode.initialLives
     self.remainingSeconds = mode.durationSeconds
     self.powerState = ArcadePowerState(blade: blade, dojo: dojo)
@@ -214,16 +224,30 @@ public struct FruitSliceEngine: Sendable {
     var survivors: [TossedItem] = []
     survivors.reserveCapacity(items.count)
 
+    let worldGravityScale = world == .snowmanDodge ? 1.06 : 1.0
     for var item in items {
       item.position.x += item.velocity.x * scaledDT
       item.position.y += item.velocity.y * scaledDT
-      item.velocity.y += Self.gravity * scaledDT
+      item.velocity.y += Self.gravity * worldGravityScale * scaledDT
       item.rotation += item.angularVelocity * scaledDT
       if item.hitCooldown > 0 {
         item.hitCooldown = max(0, item.hitCooldown - dt)
       }
       if item.position.y < 0.92 {
         item.hasRisen = true
+      }
+
+      if world == .uglyDuckling,
+        item.kind == .pumpkin,
+        item.hasRisen,
+        !item.hasBounced,
+        item.velocity.y > 0,
+        item.position.y >= 0.94
+      {
+        item.hasBounced = true
+        item.position.y = 0.94
+        item.velocity.y = -abs(item.velocity.y) * 0.68
+        events.append(.pondBounce(id: item.id, position: item.position))
       }
 
       let offHorizontal = item.position.x < -0.15 || item.position.x > 1.15
@@ -283,9 +307,11 @@ public struct FruitSliceEngine: Sendable {
   public mutating func slice(
     from: Vector2,
     to: Vector2,
-    isFreshFlick: Bool = false
+    isFreshFlick: Bool = false,
+    aspectRatio: Double = 1.0
   ) -> [FruitNinjaEvent] {
     guard !isGameOver else { return [] }
+    let safeAspect = max(0.5, aspectRatio)
     let dx = to.x - from.x
     let dy = to.y - from.y
     let lengthSquared = dx * dx + dy * dy
@@ -298,8 +324,16 @@ public struct FruitSliceEngine: Sendable {
     var slicedPumpkins: [TossedItem] = []
 
     for item in items {
-      let dist = distanceToSegment(item.position, from: from, to: to)
-      guard dist <= item.radius + tolerance else {
+      let dist = distanceToSegment(item.position, from: from, to: to, aspectRatio: safeAspect)
+      let hitRadius = item.radius + tolerance
+      if dist > hitRadius {
+        if item.kind == .bomb, dist <= hitRadius * 1.45, !grazedBombIDs.contains(item.id) {
+          grazedBombIDs.insert(item.id)
+          closeCallCount += 1
+          let bonus = 15
+          score += bonus
+          events.append(.closeCall(id: item.id, bonus: bonus, position: item.position))
+        }
         remaining.append(item)
         continue
       }
@@ -560,12 +594,19 @@ public struct FruitSliceEngine: Sendable {
   #endif
 }
 
-private func distanceToSegment(_ point: Vector2, from start: Vector2, to end: Vector2) -> Double {
-  let sx = end.x - start.x
+private func distanceToSegment(
+  _ point: Vector2,
+  from start: Vector2,
+  to end: Vector2,
+  aspectRatio: Double = 1.0
+) -> Double {
+  let sx = (end.x - start.x) * aspectRatio
   let sy = end.y - start.y
   let lenSq = sx * sx + sy * sy
-  let t = min(1, max(0, ((point.x - start.x) * sx + (point.y - start.y) * sy) / lenSq))
-  let dx = point.x - (start.x + sx * t)
-  let dy = point.y - (start.y + sy * t)
+  let px = (point.x - start.x) * aspectRatio
+  let py = point.y - start.y
+  let t = min(1, max(0, (px * sx + py * sy) / lenSq))
+  let dx = px - sx * t
+  let dy = py - sy * t
   return (dx * dx + dy * dy).squareRoot()
 }
