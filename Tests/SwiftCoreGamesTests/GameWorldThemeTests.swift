@@ -54,8 +54,10 @@ final class GameWorldThemeTests: XCTestCase {
     XCTAssertEqual(decoded, GameWorldTheme.allCases)
 
     var duel = DuelScoreState()
+    XCTAssertEqual(duel.winnerSummary, "TIE GAME! 0 - 0")
     duel.recordPoints(normalizedX: 0.25, points: 5)
     duel.recordPoints(normalizedX: 0.75, points: 8)
+    XCTAssertEqual(duel.winnerSummary, "P2 WINS! 8 - 5")
     duel.recordPoints(normalizedX: 0.75, points: -10)
     XCTAssertEqual(duel.p1Score, 5)
     XCTAssertEqual(duel.p2Score, 0)
