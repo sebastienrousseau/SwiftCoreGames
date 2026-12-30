@@ -1,0 +1,1 @@
+{"rulesVersion":2,"seed":7,"mode":"classicRaid","commands":[{"tick":1,"action":{"move":{"x":1e+308,"y":1e+308}}},{"tick":2,"action":{"move":{"x":-1e+308,"y":1e+308}}}]}

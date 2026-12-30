@@ -13,6 +13,7 @@ public enum ArcadeMode: String, CaseIterable, Codable, Sendable {
   /// 60-second mode with Freeze, Frenzy, Double Score powers and bomb score penalties.
   case arcade
 
+  /// Length of a run in seconds, or `nil` when it has no clock.
   public var durationSeconds: Double? {
     switch self {
     case .classic: nil
@@ -21,14 +22,17 @@ public enum ArcadeMode: String, CaseIterable, Codable, Sendable {
     }
   }
 
+  /// Lives at the start; 0 in modes that do not use lives.
   public var initialLives: Int {
     self == .classic ? 3 : 0
   }
 
+  /// Whether bombs are thrown.
   public var allowsBombs: Bool {
     self != .zen
   }
 
+  /// Whether power-ups are thrown.
   public var allowsPowers: Bool {
     self == .arcade
   }
@@ -36,35 +40,55 @@ public enum ArcadeMode: String, CaseIterable, Codable, Sendable {
 
 /// Kind of object tossed into the arena.
 public enum TossedItemKind: Equatable, Codable, Sendable {
+  /// A pumpkin to slice.
   case target
+  /// A bomb to avoid.
   case bomb
+  /// A power-up that activates when sliced.
   case power(SpecialPowerKind)
 }
 
 /// Launch origin for multi-angle waves.
 public enum LaunchOrigin: CaseIterable, Equatable, Codable, Sendable {
+  /// Thrown up from below.
   case bottom
+  /// Thrown in from the left.
   case leftSide
+  /// Thrown in from the right.
   case rightSide
+  /// Dropped in from above.
   case topDiagonal
 }
 
 /// A single tossed object with parabolic arc physics.
 public struct TossedItem: Identifiable, Equatable, Codable, Sendable {
   public let id: Int
+  /// What the object is.
   public let kind: TossedItemKind
+  /// Which of the artwork variants to draw.
   public let variant: Int
+  /// Where the object is.
   public var position: Vector2
+  /// Movement per second.
   public var velocity: Vector2
+  /// Rotation in radians.
   public var rotation: Double
+  /// Rotation speed in radians per second.
   public let angularVelocity: Double
+  /// Radius used for hits.
   public let radius: Double
+  /// Whether it has been on screen; only then can it drop out.
   public var hasRisen: Bool
+  /// Whether it has used its bounce off the pond.
   public var hasBounced: Bool
+  /// Hits left before it is cut.
   public var hitPoints: Int
+  /// Hits it started with; more than one marks a boss.
   public let maxHitPoints: Int
+  /// Seconds before it can be hit again.
   public var hitCooldown: Double
 
+  /// Creates an object; its starting hit points are also its maximum.
   public init(
     id: Int,
     kind: TossedItemKind,
@@ -97,60 +121,107 @@ public struct TossedItem: Identifiable, Equatable, Codable, Sendable {
 
 /// Typed events emitted by `SliceEngine` so renderers can drive exact juice.
 public enum SliceEvent: Equatable, Codable, Sendable {
+  /// An object was cut, at `angle` radians.
   case sliced(id: Int, kind: TossedItemKind, position: Vector2, angle: Double, points: Int)
+  /// A boss was hit and is still in play.
   case bossHit(id: Int, remainingHitPoints: Int, position: Vector2)
+  /// Three or more pumpkins were cut together.
   case combo(count: Int, bonus: Int, position: Vector2)
+  /// A slice was critical.
   case critical(id: Int, bonus: Int, position: Vector2)
+  /// A bomb was cut; `fatal` when it ended the run.
   case bombSliced(id: Int, position: Vector2, fatal: Bool)
+  /// A power-up took effect.
   case powerActivated(SpecialPowerKind, position: Vector2)
+  /// A pumpkin fell out of play and cost a life.
   case dropped(id: Int, remainingLives: Int)
+  /// An object hit the ghost.
   case ghostHit(id: Int, kind: TossedItemKind, remainingLives: Int, position: Vector2)
+  /// A quick flick knocked a bomb away.
   case bombParried(id: Int, bonus: Int, position: Vector2)
+  /// Combos followed each other quickly.
   case blitz(level: Int, bonus: Int, position: Vector2)
+  /// The soul meter filled and doubled the score for a while.
   case soulHarvestActivated(position: Vector2)
+  /// A boss has one hit left and time slows.
   case bossFinisherReady(id: Int, position: Vector2)
+  /// A slice passed close to a bomb without touching it.
   case closeCall(id: Int, bonus: Int, position: Vector2)
+  /// A target bounced off the pond.
   case pondBounce(id: Int, position: Vector2)
+  /// A boss broke into smaller pumpkins.
   case bossSplit(count: Int, position: Vector2)
+  /// A wave was thrown.
   case waveLaunched(count: Int)
+  /// The run ended.
   case gameOver(score: Int, reason: RunEndReason)
 }
 
+/// Why a run ended.
 public enum RunEndReason: String, Equatable, Codable, Sendable {
+  /// The last life went on a dropped pumpkin.
   case threeDrops
+  /// A bomb was cut in classic mode.
   case bomb
+  /// The last life went on a hit to the ghost.
   case ghostHit
+  /// The clock ran out.
   case timeUp
 }
 
 /// Pure, deterministic Fruit Ninja-style slicing simulation with parabolic toss physics,
 /// instant unlimited blade slicing (zero stamina lockout), and ghost hazard collisions.
 public struct SliceEngine: Sendable {
+  /// Downward acceleration, in playfield heights per second squared.
   public static let gravity = 1.35
+  /// Points lost to a bomb in modes without lives.
   public static let bombPenalty = 10
+  /// Points for one pumpkin.
   public static let baseSlicePoints = 10
 
+  /// Mode of the run.
   public let mode: ArcadeMode
+  /// World of the run, which changes the physics slightly.
   public let world: GameWorldTheme
+  /// Points so far.
   public private(set) var score = 0
+  /// Lives left.
   public private(set) var lives: Int
+  /// Pumpkins dropped.
   public private(set) var drops = 0
+  /// Pumpkins cut.
   public private(set) var slicedCount = 0
+  /// Most pumpkins cut together.
   public private(set) var bestCombo = 0
+  /// Slices that passed close to a bomb.
   public private(set) var closeCallCount = 0
+  /// Seconds left, or `nil` when the mode has no clock.
   public private(set) var remainingSeconds: Double?
+  /// Seconds played.
   public private(set) var elapsedSeconds = 0.0
+  /// Seconds before the ghost can be hit again.
   public private(set) var ghostHitCooldown = 0.0
+  /// Objects in play.
   public private(set) var items: [TossedItem] = []
+  /// Active powers and perks.
   public private(set) var powerState: ArcadePowerState
+  /// Combos chained so far, up to 6.
   public private(set) var blitzLevel = 0
+  /// Seconds left to chain another combo.
   public private(set) var blitzRemaining = 0.0
+  /// Soul meter, from 0 to 1.
   public private(set) var soulCharge = 0.0
+  /// Seconds of doubled score left from the soul meter.
   public private(set) var soulFeverRemaining = 0.0
+  /// Seconds of slow motion left while a boss has one hit left.
   public private(set) var bossFinisherRemaining = 0.0
+  /// Seconds of the short slowdown left after a combo.
   public private(set) var postBlitzSlowRemaining = 0.0
+  /// Whether the run is over.
   public private(set) var isGameOver = false
+  /// Why the run ended, once it has.
   public private(set) var endReason: RunEndReason?
+  /// Whether mistakes cost nothing.
   public let kidMode: Bool
 
   private var rng: SwiftCore.SeededRandomNumberGenerator
@@ -162,6 +233,7 @@ public struct SliceEngine: Sendable {
   private var grazedBombIDs: Set<Int> = []
   private var lastGhostPos: Vector2?
 
+  /// Creates an engine whose whole run is fixed by `seed` and its inputs.
   public init(
     seed: UInt64,
     mode: ArcadeMode = .classic,
@@ -642,6 +714,7 @@ public struct SliceEngine: Sendable {
   }
 
   #if DEBUG
+    /// Replaces the objects in play. Debug builds only, for tests.
     public mutating func injectForTesting(items: [TossedItem]) {
       self.items = items
     }

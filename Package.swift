@@ -7,7 +7,7 @@ let package = Package(
   platforms: [.iOS(.v17), .macOS(.v14), .tvOS(.v17)],
   products: [.library(name: "SwiftCoreGames", targets: ["SwiftCoreGames"])],
   dependencies: [
-    .package(url: "https://github.com/sebastienrousseau/SwiftCore.git", from: "0.0.4")
+    .package(url: "https://github.com/sebastienrousseau/SwiftCore.git", .upToNextMinor(from: "0.0.5"))
   ],
   targets: [
     .target(

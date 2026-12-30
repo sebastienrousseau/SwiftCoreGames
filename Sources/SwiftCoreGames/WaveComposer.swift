@@ -1,18 +1,29 @@
 import SwiftCore
 
+/// The shape of a wave.
 public enum WavePattern: String, CaseIterable, Codable, Sendable {
+  /// Single pumpkins in random lanes.
   case stagger
+  /// One edge to the other, lane by lane.
   case sweep
+  /// Pairs closing in from both edges.
   case pincer
+  /// From side to side and back.
   case zigzag
+  /// One pumpkin, to give the player a rest.
   case breathingSpace
 }
 
+/// One pumpkin of a wave.
 public struct WaveSpawn: Equatable, Codable, Sendable {
+  /// Lane it falls in, from 0.
   public let lane: Int
+  /// Ticks after the wave starts.
   public let delayTicks: Int
+  /// Class of the pumpkin.
   public let archetype: PumpkinArchetype
 
+  /// Creates a spawn; a negative delay becomes 0.
   public init(lane: Int, delayTicks: Int, archetype: PumpkinArchetype) {
     self.lane = lane
     self.delayTicks = max(0, delayTicks)
@@ -20,11 +31,16 @@ public struct WaveSpawn: Equatable, Codable, Sendable {
   }
 }
 
+/// A whole wave.
 public struct WavePlan: Equatable, Codable, Sendable {
+  /// Its shape.
   public let pattern: WavePattern
+  /// Its pumpkins, earliest first.
   public let spawns: [WaveSpawn]
+  /// Ticks to wait before the next wave.
   public let restTicks: Int
 
+  /// Creates a wave and sorts its pumpkins by delay, then lane.
   public init(pattern: WavePattern, spawns: [WaveSpawn], restTicks: Int) {
     self.pattern = pattern
     self.spawns = spawns.sorted {
@@ -37,16 +53,19 @@ public struct WavePlan: Equatable, Codable, Sendable {
 
 /// Produces rhythmic, authored-feeling formations while retaining seeded variety.
 public struct WaveComposer: Sendable {
+  /// Number of lanes across the playfield.
   public static let laneCount = 7
 
   private var random: SwiftCore.SeededRandomNumberGenerator
   private var patternBag: [WavePattern] = []
   private var previousPattern: WavePattern?
 
+  /// Creates a composer whose waves are fixed by `seed`.
   public init(seed: UInt64) {
     random = SwiftCore.SeededRandomNumberGenerator(seed: seed ^ 0x5741_5645_434F_4D50)
   }
 
+  /// Makes the next wave; `progress` from 0 to 1 sets how hard it is.
   public mutating func nextWave(progress rawProgress: Double) -> WavePlan {
     let progress = min(1, max(0, rawProgress))
     let pattern = nextPattern(progress: progress)
@@ -128,6 +147,7 @@ public struct WaveComposer: Sendable {
   }
 }
 
+/// Checks that a wave can be survived.
 public enum WaveSafetyValidator {
   /// Ensures lanes are valid and every reaction window leaves at least one route.
   public static func isSafe(
