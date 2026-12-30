@@ -33,14 +33,17 @@ public enum BladeStyle: String, CaseIterable, Codable, Sendable {
   /// Deflects the first cursed pumpkin sliced in each run.
   case spiritFan
 
+  /// Factor applied to the length of a freeze.
   public var freezeDurationMultiplier: Double {
     self == .moonlightEdge ? 1.25 : 1.0
   }
 
+  /// Chance, from 0 to 1, that a slice is critical.
   public var criticalHitProbability: Double {
     self == .emberKatana ? 0.20 : 0.10
   }
 
+  /// Cursed pumpkins the blade deflects without penalty in one run.
   public var initialCursedDeflections: Int {
     self == .spiritFan ? 1 : 0
   }
@@ -48,10 +51,14 @@ public enum BladeStyle: String, CaseIterable, Codable, Sendable {
 
 /// Unlockable dojo environments that pair with blades for visual and bonus synergy.
 public enum StageTheme: String, CaseIterable, Codable, Sendable {
+  /// The starting graveyard; 10 points per pumpkin in a combo.
   case graveyardMoon
+  /// The lantern garden; 12 points per pumpkin in a combo.
   case autumnLantern
+  /// The crystal crypt; 15 points per pumpkin in a combo.
   case crystalCrypt
 
+  /// Points added per pumpkin when a swipe scores a combo.
   public var swipeComboBonusPerExtra: Int {
     switch self {
     case .graveyardMoon: 10
@@ -63,12 +70,18 @@ public enum StageTheme: String, CaseIterable, Codable, Sendable {
 
 /// Result of scoring a single fluid swipe across one or more pumpkins.
 public struct SwipeScoreBreakdown: Equatable, Codable, Sendable {
+  /// Pumpkins cut by the swipe.
   public let slicedCount: Int
+  /// Points for the pumpkins themselves.
   public let basePoints: Int
+  /// Points for cutting three or more at once.
   public let comboBonus: Int
+  /// Points for critical slices.
   public let criticalBonus: Int
+  /// Whether the total is doubled.
   public let isDoubleScore: Bool
 
+  /// All points for the swipe, after any doubling.
   public var totalPoints: Int {
     let subtotal = basePoints + comboBonus + criticalBonus
     return isDoubleScore ? subtotal * 2 : subtotal
@@ -77,21 +90,31 @@ public struct SwipeScoreBreakdown: Equatable, Codable, Sendable {
 
 /// Tracks active special power timers, blade/dojo perks, and cursed-pumpkin deflections.
 public struct ArcadePowerState: Equatable, Codable, Sendable {
+  /// The blade whose perks apply.
   public let blade: BladeStyle
+  /// The stage whose combo bonus applies.
   public let dojo: StageTheme
+  /// Seconds of freeze left.
   public private(set) var freezeRemaining: Double = 0
+  /// Seconds of frenzy left.
   public private(set) var frenzyRemaining: Double = 0
+  /// Seconds of double score left.
   public private(set) var doubleScoreRemaining: Double = 0
+  /// Cursed pumpkins that can still be deflected.
   public private(set) var cursedDeflectionsRemaining: Int
 
+  /// Creates a state with no power active and the blade's deflections available.
   public init(blade: BladeStyle = .classic, dojo: StageTheme = .graveyardMoon) {
     self.blade = blade
     self.dojo = dojo
     self.cursedDeflectionsRemaining = blade.initialCursedDeflections
   }
 
+  /// Whether a freeze is active.
   public var isFrozen: Bool { freezeRemaining > 0 }
+  /// Whether a frenzy is active.
   public var isFrenzy: Bool { frenzyRemaining > 0 }
+  /// Whether double score is active.
   public var isDoubleScore: Bool { doubleScoreRemaining > 0 }
 
   /// Time scale multiplier applied to falling pumpkins and timers.

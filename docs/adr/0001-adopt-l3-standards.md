@@ -8,7 +8,7 @@
 
 ## Context
 
-GameEngineLib is part of the `sebastienrousseau` Swift portfolio and targets L3 (Gold / Core Infrastructure) compliance as defined in `AGENTS.md` section 5.
+SwiftCoreGames is part of the `sebastienrousseau` Swift portfolio and targets L3 (Gold / Core Infrastructure) compliance as defined in `AGENTS.md` section 5.
 
 ## Decision
 

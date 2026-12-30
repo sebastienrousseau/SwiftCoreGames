@@ -1,0 +1,1 @@
+{"rulesVersion":2,"seed":7,"mode":"classicRaid","commands":[{"tick":1,"action":{"move":{"x":1,"y":0}}},{"tick":5,"action":{"dash":{"x":0,"y":-1}}},{"tick":9,"action":{"shriek":{}}},{"tick":20,"action":{"slice":{"from":{"x":0.1,"y":0.1},"to":{"x":0.9,"y":0.9}}}}]}

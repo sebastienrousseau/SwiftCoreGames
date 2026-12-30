@@ -11,5 +11,6 @@ swiftc -O -emit-module -emit-library -static \
 cd "$SRC/SwiftCoreGames"
 swiftc -O -parse-as-library -sanitize=fuzzer,address -static-stdlib \
   -I "$SRC/swiftcore-build" -L "$SRC/swiftcore-build" -lSwiftCore \
-  Sources/SwiftCoreGames/*.swift .clusterfuzzlite/fuzz_target.swift \
+  Sources/SwiftCoreGames/*.swift fuzz/fuzz_target.swift \
   -o "$OUT/fuzz_target"
+zip -q -j "$OUT/fuzz_target_seed_corpus.zip" fuzz/corpus/*

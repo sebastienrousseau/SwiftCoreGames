@@ -1,18 +1,31 @@
 import Foundation
 
+/// The player's saved preferences.
 public struct GameSettings: Codable, Equatable, Sendable {
+  /// Whether music plays.
   public var musicEnabled: Bool
+  /// Whether sound effects play.
   public var effectsEnabled: Bool
+  /// Whether the device vibrates.
   public var vibrationEnabled: Bool
+  /// Whether captions are shown.
   public var captionsEnabled: Bool
+  /// Whether motion effects are reduced.
   public var reducedMotionEnabled: Bool
+  /// Whether the screen shakes on impact.
   public var screenShakeEnabled: Bool
+  /// Whether high-contrast colours are used.
   public var highContrastEnabled: Bool
+  /// Whether tilting the device moves the ghost.
   public var tiltControlsEnabled: Bool
+  /// Whether controls are laid out for the left hand.
   public var leftHandedControls: Bool
+  /// Multiplier applied to movement input.
   public var inputSensitivity: Double
+  /// Whether assist mode makes the game easier.
   public var assistModeEnabled: Bool
 
+  /// Creates settings; every argument has the default a new player gets.
   public init(
     musicEnabled: Bool = true,
     effectsEnabled: Bool = true,

@@ -11,18 +11,29 @@ public enum InputAction: Equatable, Codable, Sendable {
   case dash(x: Double, y: Double)
   /// Spend a charge to destroy threats around the ghost.
   case shriek
+  /// Pauses a running game.
   case pause
+  /// Resumes a paused game.
   case resume
+  /// Pauses or resumes, whichever applies.
   case togglePause
 }
 
+/// A control that is either pressed or not.
 public enum DigitalControl: Hashable, Sendable {
+  /// Move left.
   case left
+  /// Move right.
   case right
+  /// Move up.
   case up
+  /// Move down.
   case down
+  /// Dash in the direction of movement, or upwards when standing still.
   case dash
+  /// Spend a charge to destroy nearby threats.
   case shriek
+  /// Pause or resume.
   case pause
 }
 
@@ -36,8 +47,10 @@ public struct SemanticInputRouter: Sendable {
   private var pointerStartedAt = 0.0
   private var pointerControlsGhost = false
 
+  /// Creates a router with nothing pressed.
   public init() {}
 
+  /// Records a control being pressed or released; repeats while held are ignored.
   public mutating func set(_ control: DigitalControl, pressed isPressed: Bool) {
     let wasPressed = pressed.contains(control)
     if isPressed { pressed.insert(control) } else { pressed.remove(control) }
@@ -52,14 +65,17 @@ public struct SemanticInputRouter: Sendable {
     }
   }
 
+  /// Adds an action to the next frame.
   public mutating func enqueue(_ action: InputAction) {
     pending.append(action)
   }
 
+  /// Adds a slice between two points to the next frame.
   public mutating func slice(from: Vector2, to: Vector2) {
     pending.append(.slice(from: from, to: to))
   }
 
+  /// Starts a touch or pointer gesture at `point`, `timestamp` in seconds.
   public mutating func beginPointer(
     at point: Vector2,
     timestamp: Double,
@@ -71,11 +87,13 @@ public struct SemanticInputRouter: Sendable {
     directTarget = controlsGhost ? point : nil
   }
 
+  /// Moves the ghost with the pointer, when the gesture controls it.
   public mutating func movePointer(to point: Vector2) {
     guard pointerStart != nil, pointerControlsGhost else { return }
     directTarget = point
   }
 
+  /// Ends the gesture: a quick swipe is a dash, a tap is a shriek.
   public mutating func endPointer(at point: Vector2, timestamp: Double) {
     defer {
       pointerStart = nil
@@ -93,6 +111,7 @@ public struct SemanticInputRouter: Sendable {
     }
   }
 
+  /// Releases every control and drops pending actions, as when focus is lost.
   public mutating func cancelAll() {
     pressed.removeAll()
     pending.removeAll(keepingCapacity: true)
@@ -101,6 +120,7 @@ public struct SemanticInputRouter: Sendable {
     pointerControlsGhost = false
   }
 
+  /// Returns the actions for one tick and clears the pending ones.
   public mutating func nextFrame() -> InputFrame {
     var actions: [InputAction] = []
     let direction = movementDirection
@@ -118,19 +138,26 @@ public struct SemanticInputRouter: Sendable {
   }
 }
 
+/// An action and the tick it happened on.
 public struct InputCommand: Equatable, Codable, Sendable {
+  /// Tick the action applies to.
   public let tick: UInt64
+  /// The action.
   public let action: InputAction
 
+  /// Creates a command.
   public init(tick: UInt64, action: InputAction) {
     self.tick = tick
     self.action = action
   }
 }
 
+/// Everything the player did in one tick.
 public struct InputFrame: Equatable, Codable, Sendable {
+  /// The actions, in the order they apply.
   public let actions: [InputAction]
 
+  /// Creates a frame; an empty one means no input.
   public init(actions: [InputAction] = []) {
     self.actions = actions
   }

@@ -2,12 +2,18 @@ import SwiftCore
 
 /// Authoritative, renderer-independent fixed-timestep game simulation.
 public struct GameSimulation: Sendable {
+  /// Version of the rules; a replay only runs on the version that recorded it.
   public static let rulesVersion = 2
 
+  /// The authoritative state after the last tick.
   public private(set) var state: GameState
+  /// The tuning values this simulation runs with.
   public let configuration: SimulationConfiguration
+  /// Active powers and the perks of the chosen blade and stage.
   public private(set) var arcadePower: ArcadePowerState
+  /// Blade energy from 0 to 1. Slicing is unlimited, so it stays at 1.
   public private(set) var bladeEnergy: Double = 1.0
+  /// Whether the blade is locked out. Slicing is unlimited, so it stays `false`.
   public private(set) var bladeOverheated: Bool = false
 
   private var director: SpawnDirector
@@ -22,6 +28,7 @@ public struct GameSimulation: Sendable {
   private var nextWaveTick: UInt64 = 0
   private var nextPickupTick: UInt64 = 0
 
+  /// Creates a simulation whose whole run is fixed by `seed` and its inputs.
   public init(
     seed: UInt64,
     mode: GameMode = .classicRaid,
@@ -567,6 +574,7 @@ public struct GameSimulation: Sendable {
   }
 
   #if DEBUG
+    /// Replaces parts of the state. Debug builds only, for tests.
     public mutating func injectForTesting(
       pumpkins: [PumpkinState]? = nil,
       pickup: PickupState? = nil,

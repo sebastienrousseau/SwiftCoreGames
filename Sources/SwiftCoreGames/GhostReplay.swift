@@ -3,9 +3,13 @@
 
 /// Lightweight snapshot of an asynchronous ghost opponent at a single simulation tick.
 public struct GhostSnapshot: Equatable, Codable, Sendable {
+  /// Tick the snapshot was taken at.
   public let tick: UInt64
+  /// Where the ghost is, in playfield coordinates from 0 to 1.
   public let position: Vector2
+  /// Score at that tick.
   public let score: Int
+  /// Whether the recorded run has ended.
   public let isFinished: Bool
 }
 
@@ -16,6 +20,7 @@ public struct GhostReplayPlayer: Sendable {
   private let commands: [InputCommand]
   private var commandIndex = 0
 
+  /// Creates a player; throws when the rules version or command order is wrong.
   public init(
     replay: GameReplay,
     configuration: SimulationConfiguration = .standard
@@ -35,6 +40,7 @@ public struct GhostReplayPlayer: Sendable {
     commands = replay.commands
   }
 
+  /// The recorded run as it stands now.
   public var currentSnapshot: GhostSnapshot {
     GhostSnapshot(
       tick: simulation.state.tick,
@@ -44,6 +50,7 @@ public struct GhostReplayPlayer: Sendable {
     )
   }
 
+  /// Digest of the recorded run's state, for comparing two devices.
   public var digest: UInt64 { simulation.digest }
 
   /// Advances the ghost replay by one simulation tick and returns its new snapshot.
